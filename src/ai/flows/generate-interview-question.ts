@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -50,7 +51,15 @@ Interviewer: {{this.question}}
 Candidate: {{this.answer}}
 {{/each}}
 
-Based on the candidate's last answer, ask a relevant follow-up question. The question should be appropriate for the role and interview round. Keep the interview going for a few questions. After 3-4 questions, you can ask a final question and set isFinalQuestion to true.
+Based on the candidate's last answer, ask a relevant follow-up question. The question should be appropriate for the role and interview round.
+
+{{#if (eq round "Coding")}}
+If the history has fewer than 4 items, ask a follow-up question about the previous coding problem.
+Otherwise, ask a brand new coding question and do not set isFinalQuestion to true.
+{{else}}
+Keep the interview going for a few questions. After 3-4 questions, you can ask a final question and set isFinalQuestion to true.
+{{/if}}
+
 {{else}}
 Ask your first question to the candidate for this interview round.
 {{/if}}

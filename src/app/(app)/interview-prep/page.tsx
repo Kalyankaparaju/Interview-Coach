@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -275,9 +276,9 @@ export default function InterviewPrepPage() {
             </CardHeader>
             <CardContent>
               <Tabs defaultValue={rounds[0]} className="w-full">
-                <TabsList className="grid w-full grid-cols-2">
+                <TabsList className="flex flex-wrap h-auto justify-center">
                   {rounds.map((r) => (
-                    <TabsTrigger key={r} value={r}>
+                    <TabsTrigger key={r} value={r} className="m-1">
                       {r}
                     </TabsTrigger>
                   ))}

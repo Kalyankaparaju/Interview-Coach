@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Briefcase, FileText } from "lucide-react";
+import { ArrowRight, Briefcase, FileText, Code } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -18,7 +18,7 @@ export default function DashboardPage() {
           Your personal AI-powered assistant to ace your next job interview.
         </p>
       </div>
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-3">
         <Card className="flex flex-col">
           <CardHeader>
             <div className="flex items-center gap-4">
@@ -33,7 +33,7 @@ export default function DashboardPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex-grow flex items-end">
-            <Link href="/ats-checker">
+            <Link href="/ats-checker" passHref>
               <Button>
                 Check Your Resume <ArrowRight className="ml-2" />
               </Button>
@@ -49,15 +49,33 @@ export default function DashboardPage() {
               <CardTitle>Interview Preparation</CardTitle>
             </div>
             <CardDescription className="pt-2">
-              Simulate real interview scenarios. Get predicted rounds, practice
-              coding challenges, answer theoretical questions with voice, and
-              receive a full performance report.
+              Simulate real interview scenarios with full mock interviews or practice specific rounds.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex-grow flex items-end">
-            <Link href="/interview-prep">
+            <Link href="/interview-prep" passHref>
               <Button>
                 Start Preparation <ArrowRight className="ml-2" />
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+        <Card className="flex flex-col">
+          <CardHeader>
+             <div className="flex items-center gap-4">
+              <div className="bg-primary/10 text-primary p-3 rounded-full">
+                <Code className="size-6" />
+              </div>
+              <CardTitle>Coding Challenge</CardTitle>
+            </div>
+            <CardDescription className="pt-2">
+              Hone your skills in a LeetCode-style environment. Get feedback on logic, time, and space complexity.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex-grow flex items-end">
+            <Link href="/coding-challenge" passHref>
+              <Button>
+                Start Coding <ArrowRight className="ml-2" />
               </Button>
             </Link>
           </CardContent>

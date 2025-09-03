@@ -1,0 +1,44 @@
+diff --git a/node_modules/@opentelemetry/context-async-hooks/build/src/AsyncHooksContextManager.js b/node_modules/@opentelemetry/context-async-hooks/build/src/AsyncHooksContextManager.js
+index 28c3519..9368533 100644
+--- a/node_modules/@opentelemetry/context-async-hooks/build/src/AsyncHooksContextManager.js
++++ b/node_modules/@opentelemetry/context-async-hooks/build/src/AsyncHooksContextManager.js
+@@ -16,7 +16,12 @@
+  */
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.AsyncHooksContextManager = void 0;
+-const asyncHooks = require("async_hooks");
++let asyncHooks;
++try {
++    asyncHooks = require("async_hooks");
++} catch (e) {
++    // ignore
++}
+ const AbstractAsyncHooksContextManager_1 = require("./AbstractAsyncHooksContextManager");
+ class AsyncHooksContextManager extends AbstractAsyncHooksContextManager_1.AbstractAsyncHooksContextManager {
+     constructor() {
+diff --git a/node_modules/@opentelemetry/context-async-hooks/build/src/AsyncHooksContextManager.d.ts b/node_modules/@opentelemetry/context-async-hooks/build/src/AsyncHooksContextManager.d.ts
+index c6a7a53..1029c73 100644
+--- a/node_modules/@opentelemetry/context-async-hooks/build/src/AsyncHooksContextManager.d.ts
++++ b/node_modules/@opentelemetry/context-async-hooks/build/src/AsyncHooksContextManager.d.ts
+@@ -1,5 +1,5 @@
+ /// <reference types="node" />
+-import * as asyncHooks from 'async_hooks';
++import type * as asyncHooks from 'async_hooks';
+ import { AbstractAsyncHooksContextManager } from './AbstractAsyncHooksContextManager';
+ export declare class AsyncHooksContextManager extends AbstractAsyncHooksContextManager {
+     private _asyncHook;
+diff --git a/node_modules/@opentelemetry/context-async-hooks/package.json b/node_modules/@opentelemetry/context-async-hooks/package.json
+index 6f35a0f..2750e0d 100644
+--- a/node_modules/@opentelemetry/context-async-hooks/package.json
++++ b/node_modules/@opentelemetry/context-async-hooks/package.json
+@@ -23,6 +23,9 @@
+   "homepage": "https://github.com/open-telemetry/opentelemetry-js/tree/main/packages/opentelemetry-context-async-hooks",
+   "repository": "open-telemetry/opentelemetry-js",
+   "scripts": {
++    "watch": "tsc -w",
++    "prepublishOnly": "npm run compile",
++    "compile": "tsc --version && tsc -p .",
+     "clean": "rimraf build/*",
+     "lint": "eslint . --ext .ts",
+     "lint:fix": "eslint . --ext .ts --fix",
+

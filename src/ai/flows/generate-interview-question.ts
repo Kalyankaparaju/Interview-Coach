@@ -48,10 +48,12 @@ Interviewer: {{this.question}}
 Candidate: {{this.answer}}
 {{/each}}
 
-Based on the candidate's last answer, ask a relevant follow-up question. The question should be appropriate for the role and interview round.
-
+Based on the candidate's last answer, ask a relevant follow-up question.
+{{#if (eq round "Coding")}}
+If the history has more than 4 items, you can choose to ask a NEW coding question instead of a follow-up.
+{{else}}
 If the history has more than 4 items, you can choose to make this the final question by setting isFinalQuestion to true.
-In a coding round, ask up to 4 follow-up questions before asking a new coding question.
+{{/if}}
 
 {{else}}
 Ask the first question for the "{{round}}" round.

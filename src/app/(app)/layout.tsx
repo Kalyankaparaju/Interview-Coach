@@ -25,13 +25,12 @@ import {
   SidebarInset,
 } from "@/components/ui/sidebar";
 import { Logo } from "@/components/icons";
-import { Home, Briefcase, FileText, Search, User, Code } from "lucide-react";
+import { Home, Briefcase, FileText, User } from "lucide-react";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: Home },
   { href: "/ats-checker", label: "ATS Checker", icon: FileText },
   { href: "/interview-prep", label: "Interview Prep", icon: Briefcase },
-  { href: "/coding-challenge", label: "Coding Challenge", icon: Code },
 ];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {

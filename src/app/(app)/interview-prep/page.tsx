@@ -13,7 +13,6 @@ import {
   CardHeader,
   CardTitle,
   CardDescription,
-  CardFooter,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -29,8 +28,6 @@ import {
   Send,
   Bot,
   User,
-  Star,
-  Zap,
 } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -183,6 +180,7 @@ export default function InterviewPrepPage() {
 
       if (isFinalQuestion) {
         toast({ title: 'Final Question', description: 'This is the last question for this round.' });
+        // In a real app, you might end the interview here automatically
       }
     } catch (error) {
       toast({
@@ -238,18 +236,13 @@ export default function InterviewPrepPage() {
     setFinalReport(null);
   };
 
-  const startFullMockInterview = () => {
-    const encodedRounds = encodeURIComponent(rounds.join(','));
-    router.push(`/interview-prep/mock?rounds=${encodedRounds}`);
-  };
-
   const renderContent = () => {
     switch (step) {
       case 'CONFIG':
         return (
           <Card className="w-full max-w-md mx-auto">
             <CardHeader>
-              <CardTitle>Start Your Preparation</CardTitle>
+              <CardTitle>Interview Preparation</CardTitle>
               <CardDescription>Enter the company and role to predict interview rounds.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -270,66 +263,38 @@ export default function InterviewPrepPage() {
         );
       case 'ROUNDS':
         return (
-          <div className="w-full max-w-4xl mx-auto space-y-6">
-            <div className="text-center">
-              <Button variant="ghost" size="sm" onClick={() => setStep('CONFIG')} className="mb-4">
-                <ArrowLeft className="mr-2" /> Back
+          <Card className="w-full max-w-2xl mx-auto">
+            <CardHeader>
+              <Button variant="ghost" size="sm" onClick={() => setStep('CONFIG')} className="mb-2 w-fit p-0 h-auto">
+                <ArrowLeft className="mr-2" /> Back to Config
               </Button>
-              <h2 className="text-2xl font-bold">Choose Your Practice Mode</h2>
-              <p className="text-muted-foreground">We've predicted the following rounds for a {role} at {company}.</p>
-            </div>
-            <div className="grid md:grid-cols-2 gap-6">
-              <Card className="flex flex-col">
-                <CardHeader>
-                  <Star className="size-8 text-primary mb-2" />
-                  <CardTitle>Full Mock Interview</CardTitle>
-                  <CardDescription>
-                    Go through all predicted rounds back-to-back with breaks in between, just like the real thing.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="flex-grow">
-                  <ul className="space-y-2 text-sm text-muted-foreground list-disc pl-5">
-                    {rounds.map((r) => (
-                      <li key={r}>{r} Round</li>
-                    ))}
-                  </ul>
-                </CardContent>
-                <CardFooter>
-                  <Button onClick={startFullMockInterview} className="w-full">Start Full Mock Interview</Button>
-                </CardFooter>
-              </Card>
-              <Card className="flex flex-col">
-                <CardHeader>
-                  <Zap className="size-8 text-primary mb-2" />
-                  <CardTitle>Practice a Specific Round</CardTitle>
-                  <CardDescription>
-                    Focus on a single round to rehearse and build confidence. Get immediate feedback.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="flex-grow">
-                  <Tabs defaultValue={rounds[0]} className="w-full">
-                    <TabsList className="grid w-full grid-cols-2">
-                      {rounds.map((r) => (
-                        <TabsTrigger key={r} value={r}>
-                          {r}
-                        </TabsTrigger>
-                      ))}
-                    </TabsList>
-                    {rounds.map((r) => (
-                      <TabsContent key={r} value={r} className="text-center space-y-4 pt-4">
-                        <p className="text-muted-foreground">
-                          Start a 30-min timed simulation for the <span className="font-bold text-foreground">{r}</span> round.
-                        </p>
-                        <Button onClick={() => handleStartSimulation(r)} disabled={isLoading}>
-                          {isLoading ? <Loader2 className="animate-spin mr-2" /> : null} Practice {r} Round
-                        </Button>
-                      </TabsContent>
-                    ))}
-                  </Tabs>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
+              <CardTitle>Predicted Interview Rounds</CardTitle>
+              <CardDescription>
+                We've predicted the following rounds for a {role} at {company}. Choose a round to practice.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Tabs defaultValue={rounds[0]} className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                  {rounds.map((r) => (
+                    <TabsTrigger key={r} value={r}>
+                      {r}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                {rounds.map((r) => (
+                  <TabsContent key={r} value={r} className="text-center space-y-4 pt-4">
+                    <p className="text-muted-foreground">
+                      Start a 30-min timed simulation for the <span className="font-bold text-foreground">{r}</span> round.
+                    </p>
+                    <Button onClick={() => handleStartSimulation(r)} disabled={isLoading}>
+                      {isLoading ? <Loader2 className="animate-spin mr-2" /> : null} Practice {r} Round
+                    </Button>
+                  </TabsContent>
+                ))}
+              </Tabs>
+            </CardContent>
+          </Card>
         );
       case 'SIMULATION':
         return (

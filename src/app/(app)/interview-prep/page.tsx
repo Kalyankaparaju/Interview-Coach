@@ -137,20 +137,20 @@ export default function InterviewPrepPage() {
       try {
           const evaluationResult = await evaluateVoiceAnswer({ question: lastQuestion, answer: currentAnswer });
 
-          const updatedConversation = newConversation.map((turn, index) => 
+          const conversationWithEval = newConversation.map((turn, index) => 
             index === newConversation.length - 1 ? { ...turn, evaluation: evaluationResult } : turn
           );
-          setConversation(updatedConversation);
+          setConversation(conversationWithEval);
           
-          const history = updatedConversation.reduce((acc, turn, index) => {
+          const history = conversationWithEval.reduce((acc, turn) => {
             if (turn.by === 'interviewer') {
-              const nextTurn = updatedConversation[index + 1];
-              if (nextTurn && nextTurn.by === 'candidate') {
-                acc.push({ question: turn.content, answer: nextTurn.content });
-              }
+              acc.push({ question: turn.content, answer: '' });
+            } else if (turn.by === 'candidate' && acc.length > 0) {
+              acc[acc.length - 1].answer = turn.content;
             }
             return acc;
-          }, [] as { question: string, answer: string }[]);
+          }, [] as { question: string, answer: string }[])
+          .filter(qa => qa.answer); // Only include question-answer pairs that are complete
 
           const { question: nextQuestion, isFinalQuestion } = await generateInterviewQuestion({ company, role, round: currentRound, history });
 
@@ -161,7 +161,7 @@ export default function InterviewPrepPage() {
           }
 
       } catch (error) {
-          toast({ title: "An error occurred.", variant: "destructive" });
+          toast({ title: "An error occurred.", description: "Failed to get next question. Please try again.", variant: "destructive" });
       }
       setIsThinking(false);
   }

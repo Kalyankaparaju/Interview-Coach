@@ -33,7 +33,7 @@ export default function DashboardPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex-grow flex items-end">
-            <Link href="/ats-checker" passHref legacyBehavior>
+            <Link href="/ats-checker">
               <Button>
                 Check Your Resume <ArrowRight className="ml-2" />
               </Button>
@@ -55,7 +55,7 @@ export default function DashboardPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex-grow flex items-end">
-            <Link href="/interview-prep" passHref legacyBehavior>
+            <Link href="/interview-prep">
               <Button>
                 Start Preparation <ArrowRight className="ml-2" />
               </Button>

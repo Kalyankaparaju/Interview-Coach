@@ -1,0 +1,115 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interview Coach AI</title>
+    <link rel="stylesheet" href="/assets/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/skulpt.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/skulpt-stdlib.js"></script>
+</head>
+<body>
+    <div id="app-container">
+        <header>
+            <h1>Interview Coach AI</h1>
+            <nav>
+                <button class="tab-link active" data-tab="home">Home (ATS)</button>
+                <button class="tab-link" data-tab="interview">Interview Practice</button>
+            </nav>
+        </header>
+        <main>
+            <div id="home" class="tab-content active">
+                <div class="content-wrapper">
+                    <h2>ATS Checker</h2>
+                    <p>Paste the Job Description and your Resume to see how well they match.</p>
+                    <div class="ats-container">
+                        <div class="textarea-group">
+                            <label for="job-description">Job Description</label>
+                            <textarea id="job-description" placeholder="Paste the job description here..."></textarea>
+                        </div>
+                        <div class="textarea-group">
+                            <label for="resume-text">Your Resume</label>
+                            <textarea id="resume-text" placeholder="Paste your resume text here..."></textarea>
+                        </div>
+                    </div>
+                    <button id="analyze-ats-btn" class="btn">Analyze</button>
+
+                    <div id="ats-results" class="hidden">
+                        <h3>Analysis</h3>
+                        <div class="pill large" id="ats-score-pill">ATS Score: --%</div>
+                        <div class="results-grid">
+                            <div class="card">
+                                <h4>✅ Matched Skills</h4>
+                                <ul id="matched-skills-list"></ul>
+                            </div>
+                            <div class="card">
+                                <h4>❌ Missing Skills</h4>
+                                <ul id="missing-skills-list"></ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="interview" class="tab-content">
+                <div class="content-wrapper">
+                    <h2>Interview Preparation</h2>
+                    <div id="interview-config">
+                        <div class="interview-setup-grid">
+                            <div class="input-group">
+                                <label for="company">Company</label>
+                                <input type="text" id="company-input" placeholder="e.g., Google">
+                            </div>
+                            <div class="input-group">
+                                <label for="role">Role</label>
+                                <input type="text" id="role-input" placeholder="e.g., Software Engineer">
+                            </div>
+                            <div class="textarea-group">
+                                <label for="interview-jd">Job Description (optional)</label>
+                                <textarea id="interview-jd" placeholder="Paste JD for better questions..."></textarea>
+                            </div>
+                             <div class="textarea-group">
+                                <label for="interview-resume">Resume (optional)</label>
+                                <textarea id="interview-resume" placeholder="Paste resume for better questions..."></textarea>
+                            </div>
+                        </div>
+                        <div class="controls">
+                            <button id="discover-rounds-btn" class="btn">Discover Rounds</button>
+                             <div id="rounds-container" class="hidden">
+                                <label for="round-select">Select Round:</label>
+                                <select id="round-select"></select>
+                                <button id="start-round-btn" class="btn">Start 30-Min Round</button>
+                             </div>
+                        </div>
+                        <div id="status-pills"></div>
+                    </div>
+
+                    <div id="interview-runner" class="hidden">
+                        <div class="runner-header">
+                            <div class="pill" id="timer-pill">30:00</div>
+                            <h3 id="current-round-title"></h3>
+                            <div class="pill" id="live-score-pill">Score: 0</div>
+                        </div>
+
+                        <div id="question-area">
+                            <!-- Content will be dynamically inserted here -->
+                        </div>
+                        
+                        <div class="runner-footer">
+                            <button id="next-question-btn" class="btn hidden">Save & Next</button>
+                            <button id="run-code-btn" class="btn hidden">Run Tests</button>
+                            <button id="end-round-btn" class="btn btn-danger">End Round</button>
+                        </div>
+                    </div>
+                     <div id="end-of-round-report" class="hidden card">
+                        <h3>Round Finished!</h3>
+                        <p id="report-summary"></p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="/assets/app.js"></script>
+</body>
+</html>

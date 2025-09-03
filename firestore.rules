@@ -1,0 +1,65 @@
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return request.auth.uid == uid;
+    }
+
+    function isAttemptOwner(attemptId) {
+      let attempt = get(/databases/$(database)/documents/attempts/$(attemptId));
+      return (isSignedIn() && attempt.data.uid == request.auth.uid) ||
+             (attempt.data.sessionId == request.resource.data.sessionId);
+    }
+    
+    function isServerWrite() {
+      // This is a simple marker; in a real app, this might involve service accounts
+      return get(/databases/$(database)/documents/some_private_collection/some_doc).data.canWrite == true;
+    }
+
+    // Profiles can only be read/written by the owner
+    match /profiles/{uid} {
+      allow read, write: isSignedIn() && isOwner(uid);
+    }
+
+    // Sessions can be written by anyone (for anonymous users) but only read if you know the ID
+    match /sessions/{sessionId} {
+      allow read, create: true;
+      allow update, delete: false;
+    }
+    
+    match /attempts/{attemptId} {
+      allow create: true; // Anyone can start an attempt
+      allow read: isAttemptOwner(attemptId);
+      
+      // Only allow updating specific fields
+      allow update: if isAttemptOwner(attemptId) &&
+                       // Client can't update score or server-controlled fields
+                       !('totalScore' in request.resource.data) &&
+                       !('durationSeconds' in request.resource.data) &&
+                       !('createdAt' in request.resource.data);
+                       
+      // Finishing an attempt is a server-only operation
+      allow update: if isServerWrite(); // Broad rule for server updates
+      
+      allow delete: false;
+
+      // Answers subcollection
+      match /answers/{qId} {
+        allow create: isAttemptOwner(attemptId);
+        allow read, update, delete: false;
+      }
+    }
+
+    // Assets can only be managed by their owner
+    match /assets/{assetId} {
+      allow read, write: isSignedIn() && request.resource.data.uid == request.auth.uid;
+    }
+  }
+}

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { predictInterviewRounds } from "@/ai/flows/predict-interview-rounds";
-import { evaluateVoiceAnswer } from "@/ai/flows/evaluate-voice-answer";
+import { evaluateVoiceAnswer, type EvaluateVoiceAnswerOutput } from "@/ai/flows/evaluate-voice-answer";
 import { generatePerformanceReport } from "@/ai/flows/generate-performance-report";
+import { generateInterviewQuestion } from "@/ai/flows/generate-interview-question";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,20 +12,17 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Mic, Code, BrainCircuit, FileClock, ArrowLeft } from "lucide-react";
+import { Loader2, Mic, BrainCircuit, FileClock, ArrowLeft, Send, MessageSquare, Bot } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 type Step = "CONFIG" | "ROUNDS" | "SIMULATION" | "REPORT";
-type RoundType = "Coding" | "Technical" | "HR" | "Behavioral" | "Leadership Principles" | string;
-
-const MOCK_QUESTIONS: Record<RoundType, { type: 'code' | 'theoretical'; content: string; language?: string }> = {
-  Coding: { type: 'code', content: 'Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target.', language: 'JavaScript' },
-  Technical: { type: 'theoretical', content: 'Explain the difference between SQL and NoSQL databases. Provide examples of when you would use each.' },
-  HR: { type: 'theoretical', content: 'Why are you interested in this role and our company?' },
-  Behavioral: { type: 'theoretical', content: 'Describe a time you had to work with a difficult team member. How did you handle the situation?' },
-  "Leadership Principles": { type: 'theoretical', content: 'Tell me about a time you took ownership of a project that was failing.' },
+type ConversationTurn = {
+    by: 'interviewer' | 'candidate';
+    content: string;
+    evaluation?: EvaluateVoiceAnswerOutput;
 };
-
 
 const Timer = ({ onTimeUp }: { onTimeUp: () => void }) => {
     const interviewDuration = 30 * 60; // 30 minutes in seconds
@@ -71,11 +69,21 @@ export default function InterviewPrepPage() {
   const [rounds, setRounds] = useState<string[]>([]);
   const [currentRound, setCurrentRound] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [simulationResult, setSimulationResult] = useState<any>(null);
+  const [isThinking, setIsThinking] = useState(false);
   const [finalReport, setFinalReport] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
+  const [conversation, setConversation] = useState<ConversationTurn[]>([]);
+  const [currentAnswer, setCurrentAnswer] = useState("");
+
+  const chatContainerRef = useRef<HTMLDivElement>(null);
 
   const { toast } = useToast();
+
+  useEffect(() => {
+    if (chatContainerRef.current) {
+      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+    }
+  }, [conversation]);
 
   const handlePredictRounds = async () => {
     if (!company || !role) {
@@ -93,9 +101,19 @@ export default function InterviewPrepPage() {
     setIsLoading(false);
   };
   
-  const handleStartSimulation = (round: string) => {
+  const handleStartSimulation = async (round: string) => {
     setCurrentRound(round);
+    setConversation([]);
     setStep("SIMULATION");
+    setIsThinking(true);
+    try {
+        const { question } = await generateInterviewQuestion({ company, role, round });
+        setConversation([{ by: 'interviewer', content: question }]);
+    } catch(e) {
+        toast({ title: "Failed to start simulation. Please try again.", variant: "destructive" });
+        setStep("ROUNDS");
+    }
+    setIsThinking(false);
   };
 
   const handleTimeUp = useCallback(() => {
@@ -105,24 +123,52 @@ export default function InterviewPrepPage() {
     }
   }, [step]);
   
-  const handleAnswerSubmit = async (answer: string) => {
-      if(!currentRound) return;
-      setIsLoading(true);
+  const handleAnswerSubmit = async () => {
+      if(!currentRound || !currentAnswer) return;
+      
+      const lastQuestion = conversation.findLast(t => t.by === 'interviewer')?.content;
+      if (!lastQuestion) return;
+
+      const newConversation: ConversationTurn[] = [...conversation, { by: 'candidate', content: currentAnswer }];
+      setConversation(newConversation);
+      setCurrentAnswer("");
+      setIsThinking(true);
+
       try {
-          const question = MOCK_QUESTIONS[currentRound]?.content || "No question found for this round.";
-          const result = await evaluateVoiceAnswer({ question, answer });
-          setSimulationResult(result);
-          toast({ title: "Answer evaluated!", description: `Score: ${result.score}/10` });
+          const evaluationResult = await evaluateVoiceAnswer({ question: lastQuestion, answer: currentAnswer });
+
+          const updatedConversation = newConversation.map((turn, index) => 
+            index === newConversation.length - 1 ? { ...turn, evaluation: evaluationResult } : turn
+          );
+          setConversation(updatedConversation);
+          
+          const history = updatedConversation.reduce((acc, turn, index) => {
+            if (turn.by === 'interviewer') {
+              const nextTurn = updatedConversation[index + 1];
+              if (nextTurn && nextTurn.by === 'candidate') {
+                acc.push({ question: turn.content, answer: nextTurn.content });
+              }
+            }
+            return acc;
+          }, [] as { question: string, answer: string }[]);
+
+          const { question: nextQuestion, isFinalQuestion } = await generateInterviewQuestion({ company, role, round: currentRound, history });
+
+          setConversation(prev => [...prev, { by: 'interviewer', content: nextQuestion }]);
+
+          if (isFinalQuestion) {
+            toast({ title: "Final Question", description: "This is the last question for this round." });
+          }
+
       } catch (error) {
-          toast({ title: "Evaluation failed.", variant: "destructive" });
+          toast({ title: "An error occurred.", variant: "destructive" });
       }
-      setIsLoading(false);
+      setIsThinking(false);
   }
 
   const toggleRecording = () => {
     if(isRecording) {
-      // Mocking voice evaluation
-      handleAnswerSubmit("This is a mock transcript of a user's voice answer, demonstrating confidence and clear communication skills.");
+      setCurrentAnswer("This is a mock transcript of a user's voice answer, demonstrating confidence and clear communication skills.");
     }
     setIsRecording(!isRecording);
   };
@@ -130,13 +176,18 @@ export default function InterviewPrepPage() {
   const handleGenerateReport = async () => {
     setIsLoading(true);
     try {
+        const evaluations = conversation.filter(t => t.evaluation).map(t => t.evaluation!);
+        const avgScore = evaluations.reduce((sum, e) => sum + e.score, 0) / (evaluations.length || 1);
+        const feedback = evaluations.map(e => e.feedback).join('\n');
+
         const reportData = {
-            overallScore: simulationResult?.score * 10 || 75,
-            feedback: simulationResult?.feedback || "Good performance, but could be more concise.",
-            areasForImprovement: simulationResult?.areasForImprovement || "Focus on providing more structured answers using the STAR method.",
-            matchedSkills: "Problem Solving, Communication",
-            missingSkills: "System Design",
+            overallScore: avgScore * 10,
+            feedback: feedback || "No full answers were evaluated.",
+            areasForImprovement: "Review answers and practice conciseness.",
+            matchedSkills: "Problem Solving, Communication", // Placeholder
+            missingSkills: "System Design", // Placeholder
         };
+
       const { report } = await generatePerformanceReport(reportData);
       setFinalReport(report);
       setStep("REPORT");
@@ -152,7 +203,7 @@ export default function InterviewPrepPage() {
     setRole("");
     setRounds([]);
     setCurrentRound(null);
-    setSimulationResult(null);
+    setConversation([]);
     setFinalReport(null);
   }
 
@@ -198,7 +249,9 @@ export default function InterviewPrepPage() {
                 {rounds.map(r => (
                   <TabsContent key={r} value={r} className="text-center space-y-4 pt-4">
                     <p className="text-muted-foreground">Ready to start the <span className="font-bold text-foreground">{r}</span> round?</p>
-                    <Button onClick={() => handleStartSimulation(r)}>Start Simulation</Button>
+                    <Button onClick={() => handleStartSimulation(r)} disabled={isLoading}>
+                       {isLoading ? <Loader2 className="animate-spin mr-2" /> : null} Start Simulation
+                    </Button>
                   </TabsContent>
                 ))}
               </Tabs>
@@ -206,56 +259,67 @@ export default function InterviewPrepPage() {
           </Card>
         );
       case "SIMULATION":
-        const question = MOCK_QUESTIONS[currentRound!] || { type: 'theoretical', content: 'No question available for this round.'};
         return (
           <div className="w-full max-w-4xl mx-auto grid md:grid-cols-3 gap-6 items-start">
             <div className="md:col-span-2 space-y-4">
               <Card>
                 <CardHeader>
                   <CardTitle>{currentRound} Round Simulation</CardTitle>
-                  <CardDescription>{question.content}</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  {question.type === 'code' ? (
-                    <div className="space-y-4">
-                        <Label>Your Code ({question.language})</Label>
-                        <Textarea placeholder={`// Your ${question.language} code here`} className="min-h-[300px] font-code bg-muted/50" />
-                        <Button onClick={() => handleAnswerSubmit("Mock code submission")} disabled={isLoading}>Submit Code</Button>
-                    </div>
-                  ) : (
-                     <div className="space-y-4">
-                        <Textarea placeholder="You can type your answer here, or use voice input below." className="min-h-[150px]" />
-                        <div className="flex items-center gap-4">
-                            <Button onClick={toggleRecording} className={`w-32 ${isRecording ? 'bg-red-500 hover:bg-red-600' : ''}`}>
-                                <Mic className="mr-2" /> {isRecording ? "Stop" : "Record"}
-                            </Button>
-                            <Button onClick={() => handleAnswerSubmit("Mock text answer")} disabled={isLoading}>Submit Answer</Button>
+                  <ScrollArea className="h-[450px] w-full pr-4" ref={chatContainerRef}>
+                    <div className="space-y-6">
+                      {conversation.map((turn, index) => (
+                        <div key={index} className={`flex items-start gap-4 ${turn.by === 'candidate' ? 'flex-row-reverse' : ''}`}>
+                          <Avatar>
+                            <AvatarFallback>{turn.by === 'interviewer' ? <Bot /> : 'U'}</AvatarFallback>
+                          </Avatar>
+                          <div className={`rounded-lg p-3 max-w-[80%] ${turn.by === 'interviewer' ? 'bg-muted' : 'bg-primary text-primary-foreground'}`}>
+                            <p className="text-sm">{turn.content}</p>
+                            {turn.evaluation && (
+                                <Card className="mt-3 bg-background/80 text-foreground">
+                                    <CardHeader className="p-3">
+                                        <CardTitle className="text-sm">Feedback</CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="p-3 pt-0 text-xs space-y-2">
+                                        <div>
+                                            <Label className="text-xs">Score: {turn.evaluation.score}/10</Label>
+                                            <Progress value={turn.evaluation.score * 10} className="h-1 mt-1" />
+                                        </div>
+                                        <p><span className="font-semibold">Feedback:</span> {turn.evaluation.feedback}</p>
+                                    </CardContent>
+                                </Card>
+                            )}
+                          </div>
                         </div>
-                     </div>
-                  )}
+                      ))}
+                      {isThinking && (
+                        <div className="flex items-start gap-4">
+                           <Avatar><AvatarFallback><Bot /></AvatarFallback></Avatar>
+                           <div className="rounded-lg p-3 bg-muted"><Loader2 className="animate-spin" /></div>
+                        </div>
+                      )}
+                    </div>
+                  </ScrollArea>
+                  <div className="mt-4 flex items-center gap-2">
+                     <Textarea 
+                        placeholder="Type your answer or use voice..." 
+                        value={currentAnswer}
+                        onChange={(e) => setCurrentAnswer(e.target.value)}
+                        onKeyDown={(e) => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleAnswerSubmit(); }}}
+                        disabled={isThinking}
+                        className="min-h-0"
+                        rows={2}
+                     />
+                      <Button onClick={toggleRecording} size="icon" variant="outline" className={`shrink-0 ${isRecording ? 'bg-red-500 hover:bg-red-600 text-white' : ''}`}>
+                          <Mic />
+                      </Button>
+                      <Button onClick={handleAnswerSubmit} size="icon" disabled={isThinking || !currentAnswer}>
+                          <Send />
+                      </Button>
+                  </div>
                 </CardContent>
               </Card>
-              {simulationResult && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Instant Feedback</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div>
-                            <Label>Score: {simulationResult.score}/10</Label>
-                            <Progress value={simulationResult.score * 10} className="h-2 mt-1" />
-                        </div>
-                        <div>
-                            <Label>Feedback</Label>
-                            <p className="text-sm text-muted-foreground">{simulationResult.feedback}</p>
-                        </div>
-                        <div>
-                            <Label>Transcript</Label>
-                            <p className="text-sm text-muted-foreground italic">"{simulationResult.transcript}"</p>
-                        </div>
-                    </CardContent>
-                </Card>
-              )}
             </div>
             <div className="space-y-4 sticky top-20">
                 <Timer onTimeUp={handleTimeUp} />

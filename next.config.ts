@@ -24,6 +24,18 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  webpack: (config, { isServer }) => {
+    // This is the fix for the 'async_hooks' error.
+    // It tells webpack to not try to bundle the 'async_hooks' module for the client-side code.
+    if (!isServer) {
+        config.resolve.fallback = {
+            ...config.resolve.fallback,
+            async_hooks: false,
+        };
+    }
+
+    return config;
+  },
 };
 
 export default nextConfig;

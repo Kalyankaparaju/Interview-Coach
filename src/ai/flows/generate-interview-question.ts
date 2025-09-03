@@ -48,12 +48,7 @@ Interviewer: {{this.question}}
 Candidate: {{this.answer}}
 {{/each}}
 
-Based on the candidate's last answer, ask a relevant follow-up question.
-{{#if (eq round "Coding")}}
-If the history has more than 4 items, you can choose to ask a NEW coding question instead of a follow-up.
-{{else}}
-If the history has more than 4 items, you can choose to make this the final question by setting isFinalQuestion to true.
-{{/if}}
+Based on the candidate's last answer, ask a relevant follow-up question. If this is a coding round and there are more than 4 items in the history, you can ask a NEW coding question instead of a follow-up. For other rounds, you can choose to make this the final question after 4 items.
 
 {{else}}
 Ask the first question for the "{{round}}" round. For a coding round, provide a challenging, LeetCode-style problem. For other rounds, ask an insightful question relevant to the role and company.

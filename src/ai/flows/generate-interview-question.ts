@@ -77,7 +77,7 @@ const generateInterviewQuestionFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await prompt(input);
-    if (!output) {
+    if (!output || !output.question) {
       throw new Error("Failed to generate a question.");
     }
     // Ensure the output conforms to the schema, especially the optional boolean.

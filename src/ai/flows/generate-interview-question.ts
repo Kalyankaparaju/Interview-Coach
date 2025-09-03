@@ -27,7 +27,7 @@ export type GenerateInterviewQuestionInput = z.infer<typeof GenerateInterviewQue
 
 const GenerateInterviewQuestionOutputSchema = z.object({
   question: z.string().describe('The next interview question to ask the candidate.'),
-  isFinalQuestion: z.boolean().describe('Whether this is the last question of the interview round.')
+  isFinalQuestion: z.boolean().describe('Whether this is the last question of the interview round.').optional()
 });
 export type GenerateInterviewQuestionOutput = z.infer<typeof GenerateInterviewQuestionOutputSchema>;
 

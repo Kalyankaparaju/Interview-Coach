@@ -50,14 +50,11 @@ Candidate: {{this.answer}}
 
 Based on the candidate's last answer, ask a relevant follow-up question. The question should be appropriate for the role and interview round.
 
-{{#if (eq round "Coding")}}
-If the history has fewer than 4 items, ask a follow-up question about the previous coding problem. Otherwise, ask a brand new coding question and do not set isFinalQuestion to true.
-{{else}}
-Keep the interview going for a few questions. After 3-4 questions, you can ask a final question and set isFinalQuestion to true.
-{{/if}}
+If the history has more than 4 items, you can choose to make this the final question by setting isFinalQuestion to true.
+In a coding round, ask up to 4 follow-up questions before asking a new coding question.
 
 {{else}}
-Ask your first question to the candidate for this interview round.
+Ask the first question for the "{{round}}" round.
 {{/if}}
 
 Do not repeat questions. Make the questions challenging but fair.
@@ -74,7 +71,11 @@ const generateInterviewQuestionFlow = ai.defineFlow(
   async input => {
     const {output} = await prompt(input);
     if (!output?.question) {
-      throw new Error("The AI failed to generate a question.");
+      // If the model fails, return a graceful default question.
+      return {
+          question: "Tell me about a challenging project you've worked on.",
+          isFinalQuestion: false,
+      };
     }
     // Ensure the output conforms to the schema, especially the optional boolean.
     // This prevents crashes if the model returns a slightly malformed response.

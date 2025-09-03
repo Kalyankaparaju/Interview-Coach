@@ -56,7 +56,7 @@ If the history has more than 4 items, you can choose to make this the final ques
 {{/if}}
 
 {{else}}
-Ask the first question for the "{{round}}" round.
+Ask the first question for the "{{round}}" round. For a coding round, provide a challenging, LeetCode-style problem. For other rounds, ask an insightful question relevant to the role and company.
 {{/if}}
 
 Do not repeat questions. Make the questions challenging but fair.
@@ -72,15 +72,16 @@ const generateInterviewQuestionFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await prompt(input);
+    
+    // If the model fails for any reason, return a graceful default question.
     if (!output?.question) {
-      // If the model fails, return a graceful default question.
       return {
-          question: "Tell me about a challenging project you've worked on.",
+          question: "Tell me about a challenging project you've worked on. What was your role, and what was the outcome?",
           isFinalQuestion: false,
       };
     }
-    // Ensure the output conforms to the schema, especially the optional boolean.
-    // This prevents crashes if the model returns a slightly malformed response.
+    
+    // Ensure the output always conforms to the schema, preventing crashes.
     return {
       question: output.question,
       isFinalQuestion: output.isFinalQuestion ?? false,

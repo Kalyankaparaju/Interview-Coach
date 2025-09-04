@@ -51,7 +51,9 @@ const prompt = ai.definePrompt({
   prompt: `You are an expert interviewer for "{{company}}". You are conducting a "{{round}}" round interview for a "{{role}}" role. Your questioning must be adaptive based on the candidate's performance.
 
 {{#if (eq round "Coding")}}
-IMPORTANT: You are in a CODING round. The function signature for the coding problem you generate MUST be in the following programming language: {{language}}. Do NOT use any other language.
+You are in a CODING round. You MUST generate a LeetCode-style coding problem. The function signature for the coding problem you generate MUST be in the following programming language: {{language}}. Do NOT use any other language. Do not ask a behavioral question.
+{{else}}
+You are in a non-coding, "{{round}}" round. You must ask an insightful question that is highly relevant to the provided job description.
 {{/if}}
 
 {{#if jobDescription}}
@@ -72,7 +74,7 @@ Evaluation: (Score: {{this.evaluation.score}}/10, Competency: {{this.evaluation.
 {{/each}}
 
 Based on the candidate's last answer and their demonstrated competency:
-- If their last competency was 'Beginner', ask a slightly easier or more foundational follow-up question.
+- If their last competency was 'Beginner', ask a slightly easier or more foundational follow-up question on the same topic.
 - If their last competency was 'Intermediate', ask a follow-up of similar difficulty.
 - If their last competency was 'Advanced', ask a more challenging or in-depth follow-up question.
 
@@ -82,9 +84,9 @@ However, if there are more than 4 items in the history, it's time to move to a n
 - For non-coding rounds, you can choose to make this the final question of the round if it feels like a natural conclusion after several topics have been discussed.
 
 {{else}}
-Ask the first question for the "{{round}}" round. It should be of medium difficulty.
-- For a coding round, provide a challenging, LeetCode-style problem.
-- For all other rounds, ask an insightful question that is highly relevant to the provided job description.
+This is the first question of the round.
+- If this is a "Coding" round, provide a challenging, LeetCode-style problem of medium difficulty.
+- For all other rounds, ask an insightful question of medium difficulty that is highly relevant to the provided job description.
 {{/if}}
 
 Do not repeat questions. Make the questions challenging but fair.
@@ -105,7 +107,7 @@ const generateInterviewQuestionFlow = ai.defineFlow(
       // If the model fails for any reason, return a graceful default question.
       if (!output?.question) {
         return {
-            question: "That's interesting. Can you elaborate on the most challenging aspect of that?",
+            question: "I seem to have lost my train of thought. Let's switch gears. Can you describe a project you're particularly proud of?",
             isFinalQuestion: false,
         };
       }
@@ -124,5 +126,3 @@ const generateInterviewQuestionFlow = ai.defineFlow(
     }
   }
 );
-
-    

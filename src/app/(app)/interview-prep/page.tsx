@@ -34,6 +34,8 @@ import {
   ClipboardList,
   Coffee,
   Code,
+  Video,
+  VideoOff,
 } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -46,6 +48,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 type InterviewMode = 'PRACTICE' | 'FULL_INTERVIEW';
 type Step = 'MODE_SELECTION' | 'CONFIG' | 'PLAN' | 'SIMULATION' | 'BREAK' | 'REPORT';
@@ -119,11 +122,13 @@ export default function InterviewPrepPage() {
   const [isRecording, setIsRecording] = useState(false);
   const [conversation, setConversation] = useState<ConversationTurn[]>([]);
   const [currentAnswer, setCurrentAnswer] = useState('');
-  
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+
   // Report state
   const [finalReport, setFinalReport] = useState<string | null>(null);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -131,6 +136,38 @@ export default function InterviewPrepPage() {
       chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
     }
   }, [conversation]);
+
+  useEffect(() => {
+    const getCameraPermission = async () => {
+      if (interviewMode !== 'FULL_INTERVIEW' || step !== 'SIMULATION') return;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        setHasCameraPermission(true);
+
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      } catch (error) {
+        console.error('Error accessing camera:', error);
+        setHasCameraPermission(false);
+        toast({
+          variant: 'destructive',
+          title: 'Camera Access Denied',
+          description: 'Please enable camera permissions in your browser settings for the full proctored experience.',
+        });
+      }
+    };
+
+    getCameraPermission();
+
+    return () => {
+      if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
+      }
+    }
+  }, [interviewMode, step]);
+
 
   const resetConfig = () => {
     setCompany('');
@@ -552,6 +589,23 @@ export default function InterviewPrepPage() {
             </div>
             <div className="space-y-4 sticky top-20">
               <Timer duration={30 * 60} onTimeUp={handleTimeUp} isPaused={false} />
+              
+              {interviewMode === 'FULL_INTERVIEW' && (
+                <Card>
+                  <CardHeader className="flex-row items-center justify-between">
+                    <CardTitle>Proctor View</CardTitle>
+                    {hasCameraPermission === false && <VideoOff className="size-5 text-destructive" />}
+                  </CardHeader>
+                  <CardContent>
+                     <div className="aspect-video w-full bg-muted rounded-md overflow-hidden flex items-center justify-center">
+                        <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted />
+                        {hasCameraPermission === false && <div className="text-sm text-muted-foreground p-4 text-center">Camera access denied. Please enable it in your browser settings.</div>}
+                        {hasCameraPermission === null && <div className="text-sm text-muted-foreground p-4 text-center">Requesting camera...</div>}
+                     </div>
+                  </CardContent>
+                </Card>
+              )}
+
               {interviewMode === 'PRACTICE' ? (
                 <>
                   <Button onClick={() => setStep('PLAN')} variant="outline" className="w-full">
@@ -654,3 +708,5 @@ const CheckCircle = (props: React.SVGProps<SVGSVGElement>) => (
     <polyline points="22 4 12 14.01 9 11.01" />
   </svg>
 );
+
+    

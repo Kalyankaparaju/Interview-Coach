@@ -30,7 +30,7 @@ import {
   Send,
   Bot,
   User,
-  BookPlay,
+  BookMarked,
   ClipboardList,
   Coffee,
 } from 'lucide-react';
@@ -325,7 +325,7 @@ export default function InterviewPrepPage() {
             </Card>
             <Card className="hover:border-primary transition-colors">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2"><BookPlay /> Practice Mode</CardTitle>
+                <CardTitle className="flex items-center gap-2"><BookMarked /> Practice Mode</CardTitle>
                 <CardDescription>Focus on a specific interview round. Practice as many times as you need to build confidence and skill.</CardDescription>
               </CardHeader>
               <CardFooter>
@@ -621,5 +621,7 @@ const CheckCircle = (props: React.SVGProps<SVGSVGElement>) => (
     <polyline points="22 4 12 14.01 9 11.01" />
   </svg>
 );
+
+    
 
     

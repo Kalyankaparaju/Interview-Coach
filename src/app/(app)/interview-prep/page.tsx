@@ -33,11 +33,19 @@ import {
   BookMarked,
   ClipboardList,
   Coffee,
+  Code,
 } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 type InterviewMode = 'PRACTICE' | 'FULL_INTERVIEW';
 type Step = 'MODE_SELECTION' | 'CONFIG' | 'PLAN' | 'SIMULATION' | 'BREAK' | 'REPORT';
@@ -99,6 +107,7 @@ export default function InterviewPrepPage() {
   const [company, setCompany] = useState('');
   const [role, setRole] = useState('');
   const [jobDescription, setJobDescription] = useState('');
+  const [language, setLanguage] = useState('javascript');
   
   // Round planning state
   const [plannedRounds, setPlannedRounds] = useState<string[]>([]);
@@ -165,7 +174,7 @@ export default function InterviewPrepPage() {
     setStep('SIMULATION');
     setIsThinking(true);
     try {
-      const { question } = await generateInterviewQuestion({ company, role, round, jobDescription });
+      const { question } = await generateInterviewQuestion({ company, role, round, jobDescription, language });
       setConversation((prev) => [...prev, { by: 'interviewer', content: question, round }]);
     } catch (e) {
       toast({ title: 'Failed to start simulation. Please try again.', variant: 'destructive' });
@@ -259,6 +268,7 @@ export default function InterviewPrepPage() {
         round: currentRound,
         jobDescription,
         history,
+        language
       });
 
       setConversation((prev) => [...prev, { by: 'interviewer', content: nextQuestion, round: currentRound }]);
@@ -423,12 +433,33 @@ export default function InterviewPrepPage() {
         );
       
       case 'SIMULATION':
+        const currentRoundName = plannedRounds[currentRoundIndex];
+        const isCodingRound = currentRoundName?.toLowerCase().includes('coding');
+
         return (
           <div className="w-full max-w-4xl mx-auto grid md:grid-cols-3 gap-6 items-start">
             <div className="md:col-span-2 space-y-4">
               <Card>
                 <CardHeader>
-                  <CardTitle>{plannedRounds[currentRoundIndex]} Round Practice</CardTitle>
+                  <CardTitle>{currentRoundName} Round Practice</CardTitle>
+                  {isCodingRound && (
+                    <div className="flex items-center gap-2 pt-2">
+                       <Label htmlFor="language-select" className="text-sm font-medium">Language:</Label>
+                       <Select value={language} onValueChange={setLanguage}>
+                        <SelectTrigger id="language-select" className="w-[150px]">
+                          <SelectValue placeholder="Language" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="javascript">JavaScript</SelectItem>
+                          <SelectItem value="python">Python</SelectItem>
+                          <SelectItem value="java">Java</SelectItem>
+                          <SelectItem value="csharp">C#</SelectItem>
+                          <SelectItem value="cpp">C++</SelectItem>
+                          <SelectItem value="go">Go</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                 </CardHeader>
                 <CardContent>
                   <ScrollArea className="h-[450px] w-full pr-4" ref={chatContainerRef}>
@@ -451,7 +482,9 @@ export default function InterviewPrepPage() {
                            {turn.content.startsWith('Starting') ? (
                               <p className="font-bold text-center">{turn.content}</p>
                            ) : (
+                            <div className="prose prose-sm dark:prose-invert max-w-none">
                               <p className="whitespace-pre-wrap">{turn.content}</p>
+                            </div>
                            )}
                             {turn.evaluation && (
                               <Card className="mt-3 bg-background/80 text-foreground border-border/50">
@@ -499,8 +532,8 @@ export default function InterviewPrepPage() {
                         }
                       }}
                       disabled={isThinking}
-                      className="min-h-0"
-                      rows={2}
+                      className={`min-h-0 ${isCodingRound ? 'font-code' : ''}`}
+                      rows={isCodingRound ? 10 : 2}
                     />
                     <Button
                       onClick={toggleRecording}
@@ -621,7 +654,3 @@ const CheckCircle = (props: React.SVGProps<SVGSVGElement>) => (
     <polyline points="22 4 12 14.01 9 11.01" />
   </svg>
 );
-
-    
-
-    

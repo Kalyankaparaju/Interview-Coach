@@ -1,3 +1,4 @@
+
 import type {Config} from 'tailwindcss';
 
 export default {
@@ -21,6 +22,31 @@ export default {
         headline: ['Inter', 'sans-serif'],
         code: ['"Source Code Pro"', 'monospace'],
       },
+      typography: ({ theme }) => ({
+        DEFAULT: {
+          css: {
+            'code::before': {
+              content: '""',
+            },
+            'code::after': {
+              content: '""',
+            },
+            code: {
+              fontFamily: theme('fontFamily.code')[0],
+              backgroundColor: theme('colors.muted'),
+              padding: theme('spacing.1'),
+              borderRadius: theme('borderRadius.sm'),
+            },
+            'pre': {
+               backgroundColor: theme('colors.muted'),
+               color: theme('colors.foreground'),
+               fontFamily: theme('fontFamily.code')[0],
+               padding: theme('spacing.4'),
+               borderRadius: theme('borderRadius.md'),
+            }
+          },
+        },
+      }),
       colors: {
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
@@ -102,5 +128,5 @@ export default {
       },
     },
   },
-  plugins: [require('tailwindcss-animate')],
+  plugins: [require('tailwindcss-animate'), require('@tailwindcss/typography')],
 } satisfies Config;

@@ -28,6 +28,7 @@ const GenerateInterviewQuestionInputSchema = z.object({
   company: z.string().describe('The name of the company.'),
   role: z.string().describe('The role being interviewed for.'),
   round: z.string().describe('The current interview round type (e.g., "Technical", "Behavioral").'),
+  language: z.string().describe('The programming language for a coding round.').optional(),
   jobDescription: z.string().describe('The job description for the role.').optional(),
   history: z.array(ConversationHistorySchema).describe('The history of questions and answers in the interview so far.').optional(),
 });
@@ -72,13 +73,13 @@ Based on the candidate's last answer and their demonstrated competency:
 - If their last competency was 'Advanced', ask a more challenging or in-depth follow-up question.
 
 However, if there are more than 4 items in the history, it's time to move to a new topic. You MUST ask a NEW primary question for the "{{round}}" round, again adjusting its difficulty based on the candidate's overall performance.
-- For a coding round, this must be a new LeetCode-style problem.
+- For a coding round, this must be a new LeetCode-style problem. The function signature must be in {{language}}.
 - For all other rounds, this must be a new question based on the job description.
 - For non-coding rounds, you can choose to make this the final question of the round if it feels like a natural conclusion after several topics have been discussed.
 
 {{else}}
 Ask the first question for the "{{round}}" round. It should be of medium difficulty.
-- For a coding round, provide a challenging, LeetCode-style problem.
+- For a coding round, provide a challenging, LeetCode-style problem. The function signature must be in {{language}}.
 - For all other rounds, ask an insightful question that is highly relevant to the provided job description.
 {{/if}}
 

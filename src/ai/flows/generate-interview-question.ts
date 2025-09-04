@@ -66,10 +66,10 @@ Evaluation: (Score: {{this.evaluation.score}}/10, Competency: {{this.evaluation.
 {{/if}}
 {{/each}}
 
-Based on the candidate's last answer and their demonstrated '{{history.at -1 'evaluation.competencyLevel'}}' competency:
-- If their competency was 'Beginner', ask a slightly easier or more foundational follow-up question.
-- If their competency was 'Intermediate', ask a follow-up of similar difficulty.
-- If their competency was 'Advanced', ask a more challenging or in-depth follow-up question.
+Based on the candidate's last answer and their demonstrated competency:
+- If their last competency was 'Beginner', ask a slightly easier or more foundational follow-up question.
+- If their last competency was 'Intermediate', ask a follow-up of similar difficulty.
+- If their last competency was 'Advanced', ask a more challenging or in-depth follow-up question.
 
 However, if there are more than 4 items in the history, it's time to move to a new topic. You MUST ask a NEW primary question for the "{{round}}" round, again adjusting its difficulty based on the candidate's overall performance.
 - For a coding round, this must be a new LeetCode-style problem.
@@ -94,20 +94,35 @@ const generateInterviewQuestionFlow = ai.defineFlow(
     outputSchema: GenerateInterviewQuestionOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
-    
-    // If the model fails for any reason, return a graceful default question.
-    if (!output?.question) {
-      return {
-          question: "Tell me about a challenging project you've worked on. What was your role, and what was the outcome?",
-          isFinalQuestion: false,
-      };
-    }
-    
-    // Ensure the output always conforms to the schema, preventing crashes.
-    return {
-      question: output.question,
-      isFinalQuestion: output.isFinalQuestion ?? false,
+    // Add the competency level of the last answer to the input for the prompt.
+    const lastCompetency = input.history?.at(-1)?.evaluation?.competencyLevel;
+    const promptInput = {
+      ...input,
+      lastCompetency,
     };
+    
+    try {
+      const {output} = await prompt(promptInput);
+      
+      // If the model fails for any reason, return a graceful default question.
+      if (!output?.question) {
+        return {
+            question: "That's interesting. Can you elaborate on the most challenging aspect of that?",
+            isFinalQuestion: false,
+        };
+      }
+      
+      // Ensure the output always conforms to the schema, preventing crashes.
+      return {
+        question: output.question,
+        isFinalQuestion: output.isFinalQuestion ?? false,
+      };
+    } catch (error) {
+      console.error("Error in generateInterviewQuestionFlow:", error);
+       return {
+            question: "Tell me about a challenging project you've worked on. What was your role, and what was the outcome?",
+            isFinalQuestion: false,
+        };
+    }
   }
 );

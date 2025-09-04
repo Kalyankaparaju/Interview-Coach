@@ -83,6 +83,7 @@ export default function InterviewPrepPage() {
   const [step, setStep] = useState<Step>('CONFIG');
   const [company, setCompany] = useState('');
   const [role, setRole] = useState('');
+  const [jobDescription, setJobDescription] = useState('');
   const [rounds, setRounds] = useState<string[]>([]);
   const [currentRound, setCurrentRound] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -124,7 +125,7 @@ export default function InterviewPrepPage() {
     setStep('SIMULATION');
     setIsThinking(true);
     try {
-      const { question } = await generateInterviewQuestion({ company, role, round });
+      const { question } = await generateInterviewQuestion({ company, role, round, jobDescription });
       setConversation([{ by: 'interviewer', content: question }]);
     } catch (e) {
       toast({ title: 'Failed to start simulation. Please try again.', variant: 'destructive' });
@@ -174,6 +175,7 @@ export default function InterviewPrepPage() {
         company,
         role,
         round: currentRound,
+        jobDescription,
         history,
       });
 
@@ -241,19 +243,32 @@ export default function InterviewPrepPage() {
     switch (step) {
       case 'CONFIG':
         return (
-          <Card className="w-full max-w-md mx-auto">
+          <Card className="w-full max-w-lg mx-auto">
             <CardHeader>
               <CardTitle>Interview Preparation</CardTitle>
-              <CardDescription>Enter the company and role to predict interview rounds.</CardDescription>
+              <CardDescription>Enter the job details to get interview questions tailored to the role.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="company">Company</Label>
-                <Input id="company" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="e.g., Google" />
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="company">Company</Label>
+                  <Input id="company" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="e.g., Google" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="role">Role</Label>
+                  <Input id="role" value={role} onChange={(e) => setRole(e.target.value)} placeholder="e.g., Software Engineer" />
+                </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="role">Role</Label>
-                <Input id="role" value={role} onChange={(e) => setRole(e.target.value)} placeholder="e.g., Software Engineer" />
+                 <Label htmlFor="job-description">Job Description (Optional)</Label>
+                 <Textarea
+                    id="job-description"
+                    placeholder="Paste the job description here for more tailored questions..."
+                    value={jobDescription}
+                    onChange={(e) => setJobDescription(e.target.value)}
+                    className="min-h-[150px]"
+                    rows={8}
+                  />
               </div>
               <Button onClick={handlePredictRounds} disabled={isLoading} className="w-full">
                 {isLoading ? <Loader2 className="animate-spin mr-2" /> : <BrainCircuit className="mr-2" />} Predict

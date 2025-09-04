@@ -50,6 +50,10 @@ const prompt = ai.definePrompt({
   output: {schema: GenerateInterviewQuestionOutputSchema},
   prompt: `You are an expert interviewer for "{{company}}". You are conducting a "{{round}}" round interview for a "{{role}}" role. Your questioning must be adaptive based on the candidate's performance.
 
+{{#if (eq round "Coding")}}
+IMPORTANT: You are in a CODING round. The function signature for the coding problem you generate MUST be in the following programming language: {{language}}. Do NOT use any other language.
+{{/if}}
+
 {{#if jobDescription}}
 The job description is the most important context. Base your questions primarily on the responsibilities and qualifications listed here:
 ---
@@ -73,13 +77,13 @@ Based on the candidate's last answer and their demonstrated competency:
 - If their last competency was 'Advanced', ask a more challenging or in-depth follow-up question.
 
 However, if there are more than 4 items in the history, it's time to move to a new topic. You MUST ask a NEW primary question for the "{{round}}" round, again adjusting its difficulty based on the candidate's overall performance.
-- For a coding round, this must be a new LeetCode-style problem. The function signature must be in {{language}}.
+- For a coding round, this must be a new LeetCode-style problem.
 - For all other rounds, this must be a new question based on the job description.
 - For non-coding rounds, you can choose to make this the final question of the round if it feels like a natural conclusion after several topics have been discussed.
 
 {{else}}
 Ask the first question for the "{{round}}" round. It should be of medium difficulty.
-- For a coding round, provide a challenging, LeetCode-style problem. The function signature must be in {{language}}.
+- For a coding round, provide a challenging, LeetCode-style problem.
 - For all other rounds, ask an insightful question that is highly relevant to the provided job description.
 {{/if}}
 

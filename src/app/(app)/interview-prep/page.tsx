@@ -233,15 +233,29 @@ export default function InterviewPrepPage() {
     startSimulation(plannedRounds[0]);
   };
   
-  const handleNextRound = () => {
-    const nextRoundIndex = currentRoundIndex + 1;
-    if (nextRoundIndex >= plannedRounds.length) {
-      handleGenerateReport();
-    } else {
-      setCurrentRoundIndex(nextRoundIndex);
-      startSimulation(plannedRounds[nextRoundIndex]);
+  const handleGenerateReport = useCallback(async () => {
+    setIsLoading(true);
+    setStep('REPORT');
+    try {
+      const evaluations = conversation.map(t => t.evaluation).filter(Boolean) as EvaluateVoiceAnswerOutput[];
+      const avgScore = evaluations.reduce((sum, e) => sum + e.score, 0) / (evaluations.length || 1);
+      const feedback = evaluations.map((e, i) => `--- Q${i+1} ---\n${e.feedback}`).join('\n\n');
+
+      const reportData = {
+        overallScore: avgScore * 10,
+        feedback: feedback || 'No full answers were evaluated.',
+        areasForImprovement: 'Review answers and practice conciseness.',
+        matchedSkills: 'Problem Solving, Communication', 
+        missingSkills: 'System Design',
+      };
+
+      const { report } = await generatePerformanceReport(reportData);
+      setFinalReport(report);
+    } catch (e) {
+      toast({ title: 'Failed to generate report.', variant: 'destructive' });
     }
-  };
+    setIsLoading(false);
+  }, [conversation, toast]);
 
   const handleTimeUp = useCallback(() => {
     toast({ title: "Time's up!", description: "This round has ended." });
@@ -258,6 +272,16 @@ export default function InterviewPrepPage() {
       handleGenerateReport();
     }
   }, [step, interviewMode, currentRoundIndex, plannedRounds, toast, handleGenerateReport]);
+
+  const handleNextRound = () => {
+    const nextRoundIndex = currentRoundIndex + 1;
+    if (nextRoundIndex >= plannedRounds.length) {
+      handleGenerateReport();
+    } else {
+      setCurrentRoundIndex(nextRoundIndex);
+      startSimulation(plannedRounds[nextRoundIndex]);
+    }
+  };
 
   const handleAnswerSubmit = async () => {
     const currentRound = plannedRounds[currentRoundIndex];
@@ -339,30 +363,6 @@ export default function InterviewPrepPage() {
     setIsRecording(!isRecording);
   };
 
-  const handleGenerateReport = async () => {
-    setIsLoading(true);
-    setStep('REPORT');
-    try {
-      const evaluations = conversation.map(t => t.evaluation).filter(Boolean) as EvaluateVoiceAnswerOutput[];
-      const avgScore = evaluations.reduce((sum, e) => sum + e.score, 0) / (evaluations.length || 1);
-      const feedback = evaluations.map((e, i) => `--- Q${i+1} ---\n${e.feedback}`).join('\n\n');
-
-      const reportData = {
-        overallScore: avgScore * 10,
-        feedback: feedback || 'No full answers were evaluated.',
-        areasForImprovement: 'Review answers and practice conciseness.',
-        matchedSkills: 'Problem Solving, Communication', 
-        missingSkills: 'System Design',
-      };
-
-      const { report } = await generatePerformanceReport(reportData);
-      setFinalReport(report);
-    } catch (e) {
-      toast({ title: 'Failed to generate report.', variant: 'destructive' });
-    }
-    setIsLoading(false);
-  };
-  
   const renderContent = () => {
     switch (step) {
       case 'MODE_SELECTION':

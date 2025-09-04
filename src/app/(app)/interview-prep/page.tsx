@@ -680,15 +680,17 @@ export default function InterviewPrepPage() {
                 Up next is the <span className="font-bold">{nextRoundName}</span> round.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent>
               <div className="p-4 border rounded-lg">
                 <p className="text-muted-foreground mb-2">Take a break</p>
                 <Timer duration={5 * 60} onTimeUp={handleNextRound} isPaused={false} />
               </div>
-              <Button onClick={handleNextRound}>
+            </CardContent>
+            <CardFooter>
+              <Button onClick={handleNextRound} className="mt-4 w-full">
                 Skip Break & Start Next Round
               </Button>
-            </CardContent>
+            </CardFooter>
           </Card>
         );
 

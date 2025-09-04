@@ -683,7 +683,7 @@ export default function InterviewPrepPage() {
             <CardContent className="space-y-4">
               <div className="p-4 border rounded-lg">
                 <p className="text-muted-foreground mb-2">Take a break</p>
-                <Timer duration={15 * 60} onTimeUp={handleNextRound} isPaused={false} />
+                <Timer duration={5 * 60} onTimeUp={handleNextRound} isPaused={false} />
               </div>
               <Button onClick={handleNextRound}>
                 Skip Break & Start Next Round

@@ -98,16 +98,9 @@ const generateInterviewQuestionFlow = ai.defineFlow(
     inputSchema: GenerateInterviewQuestionInputSchema,
     outputSchema: GenerateInterviewQuestionOutputSchema,
   },
-  async input => {
-    // Add the competency level of the last answer to the input for the prompt.
-    const lastCompetency = input.history?.at(-1)?.evaluation?.competencyLevel;
-    const promptInput = {
-      ...input,
-      lastCompetency,
-    };
-    
+  async input => {    
     try {
-      const {output} = await prompt(promptInput);
+      const {output} = await prompt(input);
       
       // If the model fails for any reason, return a graceful default question.
       if (!output?.question) {
@@ -125,9 +118,11 @@ const generateInterviewQuestionFlow = ai.defineFlow(
     } catch (error) {
       console.error("Error in generateInterviewQuestionFlow:", error);
        return {
-            question: "Tell me about a challenging project you've worked on. What was your role, and what was the outcome?",
+            question: "Let's try something different. Can you tell me about a time you had to learn a new technology quickly?",
             isFinalQuestion: false,
         };
     }
   }
 );
+
+    

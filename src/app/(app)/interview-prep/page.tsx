@@ -59,6 +59,13 @@ type ConversationTurn = {
   round?: string;
 };
 
+// New state for coding round tracking
+type CodingRoundState = {
+  mainQuestion: string | null;
+  followUpsAsked: number;
+  mainQuestionsAsked: number;
+};
+
 const Timer = ({ duration, onTimeUp, isPaused }: { duration: number; onTimeUp: () => void; isPaused: boolean }) => {
   const [timeLeft, setTimeLeft] = useState(duration);
 
@@ -123,6 +130,11 @@ export default function InterviewPrepPage() {
   const [conversation, setConversation] = useState<ConversationTurn[]>([]);
   const [currentAnswer, setCurrentAnswer] = useState('');
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const [codingRoundState, setCodingRoundState] = useState<CodingRoundState>({
+    mainQuestion: null,
+    followUpsAsked: 0,
+    mainQuestionsAsked: 0,
+  });
 
   // Report state
   const [finalReport, setFinalReport] = useState<string | null>(null);
@@ -177,6 +189,7 @@ export default function InterviewPrepPage() {
     setCurrentRoundIndex(0);
     setConversation([]);
     setFinalReport(null);
+    setCodingRoundState({ mainQuestion: null, followUpsAsked: 0, mainQuestionsAsked: 0 });
   }
 
   const handleModeSelect = (mode: InterviewMode) => {
@@ -207,12 +220,17 @@ export default function InterviewPrepPage() {
   };
 
   const startSimulation = async (round: string) => {
+    setConversation([]);
+    setCodingRoundState({ mainQuestion: null, followUpsAsked: 0, mainQuestionsAsked: 0 }); // Reset for new round
     setConversation((prev) => [...prev, { by: 'interviewer', content: `Starting ${round} round.`, round }]);
     setStep('SIMULATION');
     setIsThinking(true);
     try {
-      const { question } = await generateInterviewQuestion({ company, role, round, jobDescription, language });
+      const { question, mainQuestion: newMainQuestion } = await generateInterviewQuestion({ company, role, round, jobDescription, language, mainQuestionsAsked: 0 });
       setConversation((prev) => [...prev, { by: 'interviewer', content: question, round }]);
+      if (newMainQuestion) {
+        setCodingRoundState({ mainQuestion: newMainQuestion, followUpsAsked: 0, mainQuestionsAsked: 1 });
+      }
     } catch (e) {
       toast({ title: 'Failed to start simulation. Please try again.', variant: 'destructive' });
       if (interviewMode === 'PRACTICE') setStep('PLAN');
@@ -223,13 +241,11 @@ export default function InterviewPrepPage() {
 
   const handleStartPracticeRound = (round: string) => {
     setCurrentRoundIndex(plannedRounds.indexOf(round));
-    setConversation([]);
     startSimulation(round);
   };
 
   const handleStartFullInterview = () => {
     setCurrentRoundIndex(0);
-    setConversation([]);
     startSimulation(plannedRounds[0]);
   };
   
@@ -271,7 +287,7 @@ export default function InterviewPrepPage() {
     } else { // Practice mode
       handleGenerateReport();
     }
-  }, [step, interviewMode, currentRoundIndex, plannedRounds, toast, handleGenerateReport]);
+  }, [step, interviewMode, currentRoundIndex, plannedRounds.length, handleGenerateReport, toast]);
 
   const handleNextRound = () => {
     const nextRoundIndex = currentRoundIndex + 1;
@@ -296,53 +312,65 @@ export default function InterviewPrepPage() {
     setIsThinking(true);
 
     try {
+      // 1. Evaluate the answer
       const evaluationResult = await evaluateVoiceAnswer({ question: lastQuestion, answer: currentAnswer });
-
       const conversationWithEval = newConversation.map((turn, index) =>
         index === newConversation.length - 1 ? { ...turn, evaluation: evaluationResult } : turn
       );
       setConversation(conversationWithEval);
 
+      // 2. Build history for the next question
       const history: GenerateInterviewQuestionInput['history'] = [];
-      const turnsForCurrentRound = conversationWithEval.filter(
-        (turn) => turn.round === currentRound
-      );
-      
-      for (let i = 0; i < turnsForCurrentRound.length; i++) {
-        const turn = turnsForCurrentRound[i];
+      for (let i = 0; i < conversationWithEval.length; i++) {
+        const turn = conversationWithEval[i];
         if (turn.by === 'interviewer' && !turn.content.startsWith('Starting')) {
-          const nextTurn = turnsForCurrentRound[i + 1];
+          const nextTurn = conversationWithEval[i + 1];
           if (nextTurn && nextTurn.by === 'candidate') {
             history.push({
               question: turn.content,
               answer: nextTurn.content,
               evaluation: nextTurn.evaluation
-                ? {
-                    score: nextTurn.evaluation.score,
-                    feedback: nextTurn.evaluation.feedback,
-                    competencyLevel: nextTurn.evaluation.competencyLevel,
-                  }
+                ? { score: nextTurn.evaluation.score, feedback: nextTurn.evaluation.feedback, competencyLevel: nextTurn.evaluation.competencyLevel }
                 : undefined,
             });
-            i++; // Skip the candidate turn since we've processed it
+            i++; 
           }
         }
       }
 
-      const { question: nextQuestion, isFinalQuestion } = await generateInterviewQuestion({
+      // 3. Generate the next question, passing the current coding round state
+      const { question: nextQuestion, isFinalQuestion, mainQuestion: updatedMainQuestion, isFollowUp } = await generateInterviewQuestion({
         company,
         role,
         round: currentRound,
         jobDescription,
         history,
-        language
+        language,
+        mainQuestion: codingRoundState.mainQuestion,
+        followUpsAsked: codingRoundState.followUpsAsked,
+        mainQuestionsAsked: codingRoundState.mainQuestionsAsked,
       });
 
+      // 4. Update conversation and state
       setConversation((prev) => [...prev, { by: 'interviewer', content: nextQuestion, round: currentRound }]);
 
-      if (isFinalQuestion && interviewMode === 'PRACTICE') {
-        toast({ title: 'Final Question', description: 'This is the last question for this round.' });
+      if (currentRound.toLowerCase().includes('coding')) {
+        if (isFollowUp) {
+          setCodingRoundState(prev => ({ ...prev, followUpsAsked: prev.followUpsAsked + 1 }));
+        } else {
+          // It's a new main question
+          setCodingRoundState(prev => ({ 
+            mainQuestion: updatedMainQuestion || null, 
+            followUpsAsked: 0, 
+            mainQuestionsAsked: prev.mainQuestionsAsked + 1 
+          }));
+        }
       }
+      
+      if (isFinalQuestion) {
+         toast({ title: 'Final Question', description: 'This is the last question for this round.' });
+      }
+
     } catch (error) {
       console.error("Error on answer submit: ", error);
       toast({

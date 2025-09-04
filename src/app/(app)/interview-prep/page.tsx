@@ -218,36 +218,6 @@ export default function InterviewPrepPage() {
     }
     setIsLoading(false);
   };
-
-  const startSimulation = async (round: string) => {
-    setConversation([]);
-    setCodingRoundState({ mainQuestion: null, followUpsAsked: 0, mainQuestionsAsked: 0 }); // Reset for new round
-    setConversation((prev) => [...prev, { by: 'interviewer', content: `Starting ${round} round.`, round }]);
-    setStep('SIMULATION');
-    setIsThinking(true);
-    try {
-      const { question, mainQuestion: newMainQuestion } = await generateInterviewQuestion({ company, role, round, jobDescription, language, mainQuestionsAsked: 0, followUpsAsked: 0 });
-      setConversation((prev) => [...prev, { by: 'interviewer', content: question, round }]);
-      if (newMainQuestion) {
-        setCodingRoundState({ mainQuestion: newMainQuestion, followUpsAsked: 0, mainQuestionsAsked: 1 });
-      }
-    } catch (e) {
-      toast({ title: 'Failed to start simulation. Please try again.', variant: 'destructive' });
-      if (interviewMode === 'PRACTICE') setStep('PLAN');
-      else setStep('BREAK');
-    }
-    setIsThinking(false);
-  };
-
-  const handleStartPracticeRound = (round: string) => {
-    setCurrentRoundIndex(plannedRounds.indexOf(round));
-    startSimulation(round);
-  };
-
-  const handleStartFullInterview = () => {
-    setCurrentRoundIndex(0);
-    startSimulation(plannedRounds[0]);
-  };
   
   const handleGenerateReport = useCallback(async () => {
     setIsLoading(true);
@@ -272,7 +242,7 @@ export default function InterviewPrepPage() {
     }
     setIsLoading(false);
   }, [conversation, toast]);
-
+  
   const handleTimeUp = useCallback(() => {
     toast({ title: "Time's up!", description: "This round has ended." });
     if (step !== 'SIMULATION') return;
@@ -287,7 +257,53 @@ export default function InterviewPrepPage() {
     } else { // Practice mode
       handleGenerateReport();
     }
-  }, [step, interviewMode, currentRoundIndex, plannedRounds, toast, handleGenerateReport]);
+  }, [step, interviewMode, currentRoundIndex, plannedRounds.length, toast, handleGenerateReport]);
+
+
+  const startSimulation = async (round: string) => {
+    setConversation([]);
+    // Reset coding state for the new round
+    const initialCodingState = { mainQuestion: null, followUpsAsked: 0, mainQuestionsAsked: 0 };
+    setCodingRoundState(initialCodingState);
+
+    setConversation((prev) => [...prev, { by: 'interviewer', content: `Starting ${round} round.`, round }]);
+    setStep('SIMULATION');
+    setIsThinking(true);
+    try {
+      const { question, mainQuestion: newMainQuestion } = await generateInterviewQuestion({ 
+        company, 
+        role, 
+        round, 
+        jobDescription, 
+        language, 
+        ...initialCodingState 
+      });
+
+      setConversation((prev) => [...prev, { by: 'interviewer', content: question, round }]);
+      
+      // If it's a coding round, the first question is the main question.
+      if (round.toLowerCase().includes('coding')) {
+        setCodingRoundState({ mainQuestion: question, followUpsAsked: 0, mainQuestionsAsked: 1 });
+      }
+
+    } catch (e) {
+      toast({ title: 'Failed to start simulation. Please try again.', variant: 'destructive' });
+      if (interviewMode === 'PRACTICE') setStep('PLAN');
+      else setStep('BREAK');
+    }
+    setIsThinking(false);
+  };
+
+  const handleStartPracticeRound = (round: string) => {
+    setCurrentRoundIndex(plannedRounds.indexOf(round));
+    startSimulation(round);
+  };
+
+  const handleStartFullInterview = () => {
+    setCurrentRoundIndex(0);
+    startSimulation(plannedRounds[0]);
+  };
+  
 
   const handleNextRound = () => {
     const nextRoundIndex = currentRoundIndex + 1;
@@ -321,26 +337,29 @@ export default function InterviewPrepPage() {
 
       // 2. Build history for the next question
       const history: GenerateInterviewQuestionInput['history'] = [];
-      for (let i = 0; i < conversationWithEval.length; i++) {
-        const turn = conversationWithEval[i];
-        if (turn.by === 'interviewer' && turn.content && !turn.content.startsWith('Starting')) {
-            const nextTurn = conversationWithEval[i + 1];
-            if (nextTurn?.by === 'candidate') {
-                history.push({
-                    question: turn.content,
-                    answer: nextTurn.content,
-                    evaluation: nextTurn.evaluation
-                        ? {
-                            score: nextTurn.evaluation.score,
-                            feedback: nextTurn.evaluation.feedback,
-                            competencyLevel: nextTurn.evaluation.competencyLevel,
-                          }
-                        : undefined,
-                });
-                i++; // Skip the candidate's turn in the next iteration
-            }
-        }
+      let i = 0;
+      while (i < conversationWithEval.length) {
+          const turn = conversationWithEval[i];
+          if (turn.by === 'interviewer' && turn.content && !turn.content.startsWith('Starting')) {
+              const nextTurn = conversationWithEval[i + 1];
+              if (nextTurn?.by === 'candidate') {
+                  history.push({
+                      question: turn.content,
+                      answer: nextTurn.content,
+                      evaluation: nextTurn.evaluation
+                          ? {
+                              score: nextTurn.evaluation.score,
+                              feedback: nextTurn.evaluation.feedback,
+                              competencyLevel: nextTurn.evaluation.competencyLevel,
+                            }
+                          : undefined,
+                  });
+                  i++; // Skip the candidate's turn in the next iteration
+              }
+          }
+          i++;
       }
+
 
       // 3. Generate the next question, passing the current coding round state
       const { question: nextQuestion, isFinalQuestion, mainQuestion: updatedMainQuestion, isFollowUp } = await generateInterviewQuestion({
@@ -360,11 +379,16 @@ export default function InterviewPrepPage() {
 
       if (currentRound.toLowerCase().includes('coding')) {
         if (isFollowUp) {
-          setCodingRoundState(prev => ({ ...prev, followUpsAsked: prev.followUpsAsked + 1 }));
+          // It's a follow-up, increment the counter
+          setCodingRoundState(prev => ({ 
+            ...prev,
+            mainQuestion: updatedMainQuestion || prev.mainQuestion, // The main question text persists
+            followUpsAsked: prev.followUpsAsked + 1 
+          }));
         } else {
           // It's a new main question
           setCodingRoundState(prev => ({ 
-            mainQuestion: updatedMainQuestion || null, 
+            mainQuestion: nextQuestion, // The new question becomes the main question
             followUpsAsked: 0, 
             mainQuestionsAsked: prev.mainQuestionsAsked + 1 
           }));

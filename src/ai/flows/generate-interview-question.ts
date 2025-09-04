@@ -35,7 +35,7 @@ const GenerateInterviewQuestionInputSchema = z.object({
     .describe('The history of questions and answers in the interview so far.')
     .optional(),
   // === New fields for Coding Round state management ===
-  mainQuestion: z.string().describe('The current main coding problem being discussed.').optional(),
+  mainQuestion: z.string().describe('The current main coding problem being discussed.').nullable().optional(),
   followUpsAsked: z.number().describe('How many follow-up questions have been asked for the current main question.').optional(),
   mainQuestionsAsked: z.number().describe('How many main questions have been asked in this round.').optional(),
 });
@@ -85,7 +85,7 @@ const generateInterviewQuestionFlow = ai.defineFlow(
 
 **CODING ROUND INSTRUCTIONS**
 - **Language:** {{language}}
-- **Main Problems so far:** {{mainQuestionsAsked}} (Aim for 2-3 total in 30 mins)
+- **Total Main Problems so far:** {{mainQuestionsAsked}} (Aim for 2-3 total in 30 mins)
 - **Job Description:** {{#if jobDescription}}{{jobDescription}}{{else}}Not provided.{{/if}}
 
 {{#if mainQuestion}}
@@ -101,18 +101,9 @@ const generateInterviewQuestionFlow = ai.defineFlow(
 ---
 
 **YOUR TASK:**
-{{#if (lt followUpsAsked 4)}}
-- **Generate ONE follow-up question** about the candidate's last answer for the main problem.
-- The follow-up MUST be related to their code. Examples: "Can you explain the time complexity?", "What if the input array contained duplicates?", "How could you solve this without using extra space?".
-- Do NOT generate a new, unrelated coding problem.
-- Your output must set "isFollowUp" to true.
-{{else}}
-- The candidate has completed all follow-ups for the current problem.
-- **Generate a NEW, second or third main coding problem.**
-- The new problem should be a LeetCode-style problem relevant to the job description and role.
-- Make the difficulty of the new problem appropriate based on their overall performance on the last main problem.
-- Your output must set "isFollowUp" to false.
-{{/if}}
+Based on the candidate's last answer, you have two choices:
+1.  **If the number of follow-ups asked is less than 4, generate ONE follow-up question.** The follow-up MUST be related to their code. Examples: "Can you explain the time complexity?", "What if the input array contained duplicates?", "How could you solve this without using extra space?". Do NOT generate a new, unrelated coding problem. Your output must set "isFollowUp" to true.
+2.  **If the number of follow-ups asked is 4 or more, generate a NEW, second or third main coding problem.** The new problem should be a LeetCode-style problem relevant to the job description and role. Make the difficulty of the new problem appropriate based on their overall performance on the last main problem. Your output must set "isFollowUp" to false.
 
 {{else}}
 ---
@@ -164,10 +155,6 @@ Based on all the instructions and the context provided, generate the next single
         input: {schema: GenerateInterviewQuestionInputSchema},
         output: {schema: GenerateInterviewQuestionOutputSchema},
         prompt: promptTemplate,
-        // Helper to check if a value is less than another
-        helpers: {
-          lt: (a: number, b: number) => a < b,
-        },
       });
 
       const {output} = await customPrompt(input);
@@ -176,25 +163,30 @@ Based on all the instructions and the context provided, generate the next single
         console.error('LLM returned empty output. Using fallback.', {input});
         return fallbackQuestion;
       }
-
-      // Logic to pass the mainQuestion back to the client
+      
       let trackedMainQuestion = input.mainQuestion;
       if (isCodingRound) {
-        // If it's a new main question (not a follow-up), update the tracked one.
-        if (!output.isFollowUp) {
+        if (output.isFollowUp) {
+          // If it's a follow-up, the main question stays the same.
+          trackedMainQuestion = input.mainQuestion;
+        } else {
+          // If it's a new main question, the new question text becomes the main question.
           trackedMainQuestion = output.question;
         }
       }
 
       return {
-        question: output.question,
+        ...output,
         isFinalQuestion: output.isFinalQuestion ?? false,
         isFollowUp: output.isFollowUp ?? false,
-        mainQuestion: trackedMainQuestion,
+        mainQuestion: trackedMainQuestion ?? undefined,
       };
+
     } catch (error) {
       console.error('Critical error in generateInterviewQuestionFlow, using fallback:', error, {input});
       return fallbackQuestion;
     }
   }
 );
+
+    

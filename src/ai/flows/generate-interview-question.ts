@@ -85,7 +85,7 @@ const generateInterviewQuestionFlow = ai.defineFlow(
 
 **CODING ROUND INSTRUCTIONS**
 - **Language:** {{language}}
-- **Total Main Problems so far:** {{mainQuestionsAsked}} (Aim for 2-3 total in 30 mins)
+- **Total Main Problems Asked So Far:** {{mainQuestionsAsked}} (Aim for 2-3 total in 30 mins)
 - **Job Description:** {{#if jobDescription}}{{jobDescription}}{{else}}Not provided.{{/if}}
 
 {{#if mainQuestion}}
@@ -102,8 +102,15 @@ const generateInterviewQuestionFlow = ai.defineFlow(
 
 **YOUR TASK:**
 Based on the candidate's last answer, you have two choices:
-1.  **If the number of follow-ups asked is less than 4, generate ONE follow-up question.** The follow-up MUST be related to their code. Examples: "Can you explain the time complexity?", "What if the input array contained duplicates?", "How could you solve this without using extra space?". Do NOT generate a new, unrelated coding problem. Your output must set "isFollowUp" to true.
-2.  **If the number of follow-ups asked is 4 or more, generate a NEW, second or third main coding problem.** The new problem should be a LeetCode-style problem relevant to the job description and role. Make the difficulty of the new problem appropriate based on their overall performance on the last main problem. Your output must set "isFollowUp" to false.
+
+1.  **GENERATE A FOLLOW-UP:** If 'followUpsAsked' is less than 4, generate ONE relevant follow-up question related to their code. Examples: "Can you explain the time complexity?", "What if the input contained duplicates?", "How could you solve this without extra space?".
+    - Your output MUST set "isFollowUp" to true.
+    - Your output MUST set "isFinalQuestion" to false.
+
+2.  **GENERATE A NEW MAIN PROBLEM:** If 'followUpsAsked' is 4, you MUST generate a NEW, main LeetCode-style problem.
+    - If you have already asked 2 main problems (i.e., 'mainQuestionsAsked' is 2), this new problem is the FINAL one. Set "isFinalQuestion" to true.
+    - Otherwise, set "isFinalQuestion" to false.
+    - Your output MUST set "isFollowUp" to false.
 
 {{else}}
 ---
@@ -112,6 +119,7 @@ Based on the candidate's last answer, you have two choices:
 - The problem should be relevant to the "{{role}}" role and the provided job description.
 - Ensure the function signature is in **{{language}}**.
 - Your output must set "isFollowUp" to false.
+- Your output must set "isFinalQuestion" to false.
 ---
 {{/if}}
 
@@ -127,10 +135,10 @@ Generate the next question now.
 
 ---
 **THEORETICAL/BEHAVIORAL ROUND INSTRUCTIONS**
-1.  You must ask an insightful behavioral or theoretical question relevant to the role.
-2.  Do NOT ask a coding problem.
-3.  Analyze the candidate's last performance if history is available to ask a relevant follow-up question.
-4.  After the candidate has answered 4 questions in total for this round, you MUST set isFinalQuestion to true.
+1.  You must ask an insightful behavioral or theoretical question relevant to the role. Do NOT ask a coding problem.
+2.  Analyze the candidate's last performance if history is available to ask a relevant follow-up question.
+3.  The interview consists of exactly 4 questions.
+4.  If the candidate has answered 3 questions so far (i.e., the history contains 3 evaluated answers), the next question you generate is the last one. You MUST set "isFinalQuestion" to true. Otherwise, set it to false.
 ---
 
 {{#if history}}
@@ -144,6 +152,8 @@ Answer: {{{this.answer}}}
 {{/if}}
 ---
 {{/each}}
+{{else}}
+No history yet. This is the first question.
 {{/if}}
 
 Based on all the instructions and the context provided, generate the next single interview question now.`;

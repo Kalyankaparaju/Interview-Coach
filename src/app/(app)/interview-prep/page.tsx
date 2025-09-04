@@ -57,6 +57,7 @@ type ConversationTurn = {
   content: string;
   evaluation?: EvaluateVoiceAnswerOutput;
   round?: string;
+  isFinal?: boolean;
 };
 
 // New state for coding round tracking
@@ -244,8 +245,8 @@ export default function InterviewPrepPage() {
   }, [conversation, toast]);
   
   const handleTimeUp = useCallback(() => {
-    toast({ title: "Time's up!", description: "This round has ended." });
     if (step !== 'SIMULATION') return;
+    toast({ title: "Time's up!", description: "This round has ended." });
 
     if (interviewMode === 'FULL_INTERVIEW') {
       const isLastRound = currentRoundIndex >= plannedRounds.length - 1;
@@ -270,7 +271,7 @@ export default function InterviewPrepPage() {
     setStep('SIMULATION');
     setIsThinking(true);
     try {
-      const { question, mainQuestion: newMainQuestion } = await generateInterviewQuestion({ 
+      const { question, isFinalQuestion } = await generateInterviewQuestion({ 
         company, 
         role, 
         round, 
@@ -279,7 +280,7 @@ export default function InterviewPrepPage() {
         ...initialCodingState 
       });
 
-      setConversation((prev) => [...prev, { by: 'interviewer', content: question, round }]);
+      setConversation((prev) => [...prev, { by: 'interviewer', content: question, round, isFinal: isFinalQuestion }]);
       
       // If it's a coding round, the first question is the main question.
       if (round.toLowerCase().includes('coding')) {
@@ -319,8 +320,8 @@ export default function InterviewPrepPage() {
     const currentRound = plannedRounds[currentRoundIndex];
     if (!currentRound || !currentAnswer) return;
 
-    const lastQuestion = conversation.findLast((t) => t.by === 'interviewer')?.content;
-    if (!lastQuestion) return;
+    const lastQuestionTurn = conversation.findLast((t) => t.by === 'interviewer');
+    if (!lastQuestionTurn) return;
 
     const newConversation: ConversationTurn[] = [...conversation, { by: 'candidate', content: currentAnswer, round: currentRound }];
     setConversation(newConversation);
@@ -329,12 +330,20 @@ export default function InterviewPrepPage() {
 
     try {
       // 1. Evaluate the answer
-      const evaluationResult = await evaluateVoiceAnswer({ question: lastQuestion, answer: currentAnswer });
+      const evaluationResult = await evaluateVoiceAnswer({ question: lastQuestionTurn.content, answer: currentAnswer });
       const conversationWithEval = newConversation.map((turn, index) =>
         index === newConversation.length - 1 ? { ...turn, evaluation: evaluationResult } : turn
       );
       setConversation(conversationWithEval);
 
+      // If that was the final question, end the round now.
+      if (lastQuestionTurn.isFinal) {
+        toast({ title: 'Round Finished', description: 'All questions for this round have been completed.' });
+        handleTimeUp(); // This triggers the break or report screen.
+        setIsThinking(false);
+        return;
+      }
+      
       // 2. Build history for the next question
       const history: GenerateInterviewQuestionInput['history'] = [];
       let i = 0;
@@ -375,7 +384,7 @@ export default function InterviewPrepPage() {
       });
 
       // 4. Update conversation and state
-      setConversation((prev) => [...prev, { by: 'interviewer', content: nextQuestion, round: currentRound }]);
+      setConversation((prev) => [...prev, { by: 'interviewer', content: nextQuestion, round: currentRound, isFinal: isFinalQuestion }]);
 
       if (currentRound.toLowerCase().includes('coding')) {
         if (isFollowUp) {
@@ -651,7 +660,7 @@ export default function InterviewPrepPage() {
               </Card>
             </div>
             <div className="space-y-4 sticky top-20">
-              <Timer duration={30 * 60} onTimeUp={handleTimeUp} isPaused={false} />
+              <Timer duration={30 * 60} onTimeUp={handleTimeUp} isPaused={isThinking} />
               
               {interviewMode === 'FULL_INTERVIEW' && (
                 <Card>
@@ -711,7 +720,7 @@ export default function InterviewPrepPage() {
             <CardContent>
               <div className="p-4 border rounded-lg">
                 <p className="text-muted-foreground mb-2">Take a break</p>
-                <Timer duration={5 * 60} onTimeUp={handleNextRound} isPaused={false} />
+                <Timer duration={15 * 60} onTimeUp={handleNextRound} isPaused={false} />
               </div>
             </CardContent>
             <CardFooter>
@@ -773,5 +782,3 @@ const CheckCircle = (props: React.SVGProps<SVGSVGElement>) => (
     <polyline points="22 4 12 14.01 9 11.01" />
   </svg>
 );
-
-    

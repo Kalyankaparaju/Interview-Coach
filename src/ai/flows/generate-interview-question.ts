@@ -15,6 +15,13 @@ import {z} from 'genkit';
 const ConversationHistorySchema = z.object({
   question: z.string(),
   answer: z.string(),
+  evaluation: z
+    .object({
+      score: z.number(),
+      feedback: z.string(),
+      competencyLevel: z.enum(['Beginner', 'Intermediate', 'Advanced']),
+    })
+    .optional(),
 });
 
 const GenerateInterviewQuestionInputSchema = z.object({
@@ -40,7 +47,7 @@ const prompt = ai.definePrompt({
   name: 'generateInterviewQuestionPrompt',
   input: {schema: GenerateInterviewQuestionInputSchema},
   output: {schema: GenerateInterviewQuestionOutputSchema},
-  prompt: `You are an expert interviewer for "{{company}}". You are conducting a "{{round}}" round interview for a "{{role}}" role.
+  prompt: `You are an expert interviewer for "{{company}}". You are conducting a "{{round}}" round interview for a "{{role}}" role. Your questioning must be adaptive based on the candidate's performance.
 
 {{#if jobDescription}}
 The job description is the most important context. Base your questions primarily on the responsibilities and qualifications listed here:
@@ -54,16 +61,23 @@ This is the conversation history so far:
 {{#each history}}
 Interviewer: {{this.question}}
 Candidate: {{this.answer}}
+{{#if this.evaluation}}
+Evaluation: (Score: {{this.evaluation.score}}/10, Competency: {{this.evaluation.competencyLevel}})
+{{/if}}
 {{/each}}
 
-Based on the candidate's last answer, ask a relevant follow-up question.
-However, if there are more than 4 items in the history, it's time to move to a new topic. You MUST ask a NEW primary question for the "{{round}}" round instead of a follow-up. 
+Based on the candidate's last answer and their demonstrated '{{history.at -1 'evaluation.competencyLevel'}}' competency:
+- If their competency was 'Beginner', ask a slightly easier or more foundational follow-up question.
+- If their competency was 'Intermediate', ask a follow-up of similar difficulty.
+- If their competency was 'Advanced', ask a more challenging or in-depth follow-up question.
+
+However, if there are more than 4 items in the history, it's time to move to a new topic. You MUST ask a NEW primary question for the "{{round}}" round, again adjusting its difficulty based on the candidate's overall performance.
 - For a coding round, this must be a new LeetCode-style problem.
 - For all other rounds, this must be a new question based on the job description.
 - For non-coding rounds, you can choose to make this the final question of the round if it feels like a natural conclusion after several topics have been discussed.
 
 {{else}}
-Ask the first question for the "{{round}}" round. 
+Ask the first question for the "{{round}}" round. It should be of medium difficulty.
 - For a coding round, provide a challenging, LeetCode-style problem.
 - For all other rounds, ask an insightful question that is highly relevant to the provided job description.
 {{/if}}

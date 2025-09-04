@@ -165,10 +165,18 @@ export default function InterviewPrepPage() {
           if (turn.by === 'interviewer') {
             acc.push({ question: turn.content, answer: '' });
           } else if (turn.by === 'candidate' && acc.length > 0) {
-            acc[acc.length - 1].answer = turn.content;
+            const lastEntry = acc[acc.length - 1];
+            lastEntry.answer = turn.content;
+            if (turn.evaluation) {
+              lastEntry.evaluation = {
+                score: turn.evaluation.score,
+                feedback: turn.evaluation.feedback,
+                competencyLevel: turn.evaluation.competencyLevel,
+              };
+            }
           }
           return acc;
-        }, [] as { question: string; answer: string }[])
+        }, [] as { question: string; answer: string, evaluation?: { score: number, feedback: string, competencyLevel: 'Beginner' | 'Intermediate' | 'Advanced' } }[])
         .filter((qa) => qa.answer); // Only include question-answer pairs that are complete
 
       const { question: nextQuestion, isFinalQuestion } = await generateInterviewQuestion({
@@ -342,7 +350,7 @@ export default function InterviewPrepPage() {
                             {turn.evaluation && (
                               <Card className="mt-3 bg-background/80 text-foreground border-border/50">
                                 <CardHeader className="p-2">
-                                  <CardTitle className="text-xs">Feedback</CardTitle>
+                                  <CardTitle className="text-xs">Feedback (Competency: {turn.evaluation.competencyLevel})</CardTitle>
                                 </CardHeader>
                                 <CardContent className="p-2 pt-0 text-xs space-y-2">
                                   <div>

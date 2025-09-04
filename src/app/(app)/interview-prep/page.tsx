@@ -14,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
   CardDescription,
+  CardFooter,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -29,37 +30,47 @@ import {
   Send,
   Bot,
   User,
+  BookPlay,
+  ClipboardList,
+  Coffee,
 } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 
-type Step = 'CONFIG' | 'ROUNDS' | 'SIMULATION' | 'REPORT';
+type InterviewMode = 'PRACTICE' | 'FULL_INTERVIEW';
+type Step = 'MODE_SELECTION' | 'CONFIG' | 'PLAN' | 'SIMULATION' | 'BREAK' | 'REPORT';
 type ConversationTurn = {
   by: 'interviewer' | 'candidate';
   content: string;
   evaluation?: EvaluateVoiceAnswerOutput;
+  round?: string;
 };
 
-const Timer = ({ onTimeUp }: { onTimeUp: () => void }) => {
-  const interviewDuration = 30 * 60; // 30 minutes in seconds
-  const [timeLeft, setTimeLeft] = useState(interviewDuration);
+const Timer = ({ duration, onTimeUp, isPaused }: { duration: number; onTimeUp: () => void; isPaused: boolean }) => {
+  const [timeLeft, setTimeLeft] = useState(duration);
+
+  useEffect(() => {
+    setTimeLeft(duration);
+  }, [duration]);
 
   useEffect(() => {
     if (timeLeft <= 0) {
       onTimeUp();
       return;
     }
+    if (isPaused) return;
+
     const intervalId = setInterval(() => {
-      setTimeLeft(timeLeft - 1);
+      setTimeLeft((prev) => prev - 1);
     }, 1000);
     return () => clearInterval(intervalId);
-  }, [timeLeft, onTimeUp]);
+  }, [timeLeft, onTimeUp, isPaused]);
 
   const minutes = Math.floor(timeLeft / 60);
   const seconds = timeLeft % 60;
-  const progress = (timeLeft / interviewDuration) * 100;
+  const progress = (timeLeft / duration) * 100;
 
   return (
     <Card>
@@ -79,22 +90,31 @@ const Timer = ({ onTimeUp }: { onTimeUp: () => void }) => {
   );
 };
 
+
 export default function InterviewPrepPage() {
-  const [step, setStep] = useState<Step>('CONFIG');
+  const [interviewMode, setInterviewMode] = useState<InterviewMode | null>(null);
+  const [step, setStep] = useState<Step>('MODE_SELECTION');
+  
+  // Config state
   const [company, setCompany] = useState('');
   const [role, setRole] = useState('');
   const [jobDescription, setJobDescription] = useState('');
-  const [rounds, setRounds] = useState<string[]>([]);
-  const [currentRound, setCurrentRound] = useState<string | null>(null);
+  
+  // Round planning state
+  const [plannedRounds, setPlannedRounds] = useState<string[]>([]);
+  const [currentRoundIndex, setCurrentRoundIndex] = useState(0);
+
+  // Simulation state
   const [isLoading, setIsLoading] = useState(false);
   const [isThinking, setIsThinking] = useState(false);
-  const [finalReport, setFinalReport] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [conversation, setConversation] = useState<ConversationTurn[]>([]);
   const [currentAnswer, setCurrentAnswer] = useState('');
+  
+  // Report state
+  const [finalReport, setFinalReport] = useState<string | null>(null);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
-  const router = useRouter();
   const { toast } = useToast();
 
   useEffect(() => {
@@ -103,7 +123,28 @@ export default function InterviewPrepPage() {
     }
   }, [conversation]);
 
-  const handlePredictRounds = async () => {
+  const resetConfig = () => {
+    setCompany('');
+    setRole('');
+    setJobDescription('');
+    setPlannedRounds([]);
+    setCurrentRoundIndex(0);
+    setConversation([]);
+    setFinalReport(null);
+  }
+
+  const handleModeSelect = (mode: InterviewMode) => {
+    setInterviewMode(mode);
+    setStep('CONFIG');
+  };
+  
+  const handleBackToModeSelection = () => {
+    resetConfig();
+    setStep('MODE_SELECTION');
+    setInterviewMode(null);
+  };
+
+  const handleGetInterviewPlan = async () => {
     if (!company || !role) {
       toast({ title: 'Please enter company and role.', variant: 'destructive' });
       return;
@@ -111,43 +152,75 @@ export default function InterviewPrepPage() {
     setIsLoading(true);
     try {
       const { rounds: predictedRounds } = await predictInterviewRounds({ company, role });
-      setRounds(predictedRounds);
-      setStep('ROUNDS');
+      setPlannedRounds(predictedRounds);
+      setStep('PLAN');
     } catch (e) {
       toast({ title: 'Failed to predict rounds.', variant: 'destructive' });
     }
     setIsLoading(false);
   };
 
-  const handleStartSimulation = async (round: string) => {
-    setCurrentRound(round);
-    setConversation([]);
+  const startSimulation = async (round: string) => {
+    setConversation((prev) => [...prev, { by: 'interviewer', content: `Starting ${round} round.`, round }]);
     setStep('SIMULATION');
     setIsThinking(true);
     try {
       const { question } = await generateInterviewQuestion({ company, role, round, jobDescription });
-      setConversation([{ by: 'interviewer', content: question }]);
+      setConversation((prev) => [...prev, { by: 'interviewer', content: question, round }]);
     } catch (e) {
       toast({ title: 'Failed to start simulation. Please try again.', variant: 'destructive' });
-      setStep('ROUNDS');
+      if (interviewMode === 'PRACTICE') setStep('PLAN');
+      else setStep('BREAK');
     }
     setIsThinking(false);
   };
 
+  const handleStartPracticeRound = (round: string) => {
+    setCurrentRoundIndex(plannedRounds.indexOf(round));
+    setConversation([]);
+    startSimulation(round);
+  };
+
+  const handleStartFullInterview = () => {
+    setCurrentRoundIndex(0);
+    setConversation([]);
+    startSimulation(plannedRounds[0]);
+  };
+  
+  const handleNextRound = () => {
+    const nextRoundIndex = currentRoundIndex + 1;
+    if (nextRoundIndex >= plannedRounds.length) {
+      handleGenerateReport();
+    } else {
+      setCurrentRoundIndex(nextRoundIndex);
+      startSimulation(plannedRounds[nextRoundIndex]);
+    }
+  };
+
   const handleTimeUp = useCallback(() => {
-    toast({ title: "Time's up!", description: 'The interview round has ended.' });
-    if (step === 'SIMULATION') {
+    toast({ title: "Time's up!", description: "This round has ended." });
+    if (step !== 'SIMULATION') return;
+
+    if (interviewMode === 'FULL_INTERVIEW') {
+      const isLastRound = currentRoundIndex >= plannedRounds.length - 1;
+      if (isLastRound) {
+        handleGenerateReport();
+      } else {
+        setStep('BREAK');
+      }
+    } else { // Practice mode
       handleGenerateReport();
     }
-  }, [step]); // handleGenerateReport is not memoized, but this should be fine.
+  }, [step, interviewMode, currentRoundIndex, plannedRounds]);
 
   const handleAnswerSubmit = async () => {
+    const currentRound = plannedRounds[currentRoundIndex];
     if (!currentRound || !currentAnswer) return;
 
     const lastQuestion = conversation.findLast((t) => t.by === 'interviewer')?.content;
     if (!lastQuestion) return;
 
-    const newConversation: ConversationTurn[] = [...conversation, { by: 'candidate', content: currentAnswer }];
+    const newConversation: ConversationTurn[] = [...conversation, { by: 'candidate', content: currentAnswer, round: currentRound }];
     setConversation(newConversation);
     setCurrentAnswer('');
     setIsThinking(true);
@@ -161,8 +234,9 @@ export default function InterviewPrepPage() {
       setConversation(conversationWithEval);
 
       const history = conversationWithEval
+        .filter(turn => turn.round === currentRound)
         .reduce((acc, turn) => {
-          if (turn.by === 'interviewer') {
+          if (turn.by === 'interviewer' && turn.content.startsWith('Starting') === false) {
             acc.push({ question: turn.content, answer: '' });
           } else if (turn.by === 'candidate' && acc.length > 0) {
             const lastEntry = acc[acc.length - 1];
@@ -176,8 +250,8 @@ export default function InterviewPrepPage() {
             }
           }
           return acc;
-        }, [] as { question: string; answer: string, evaluation?: { score: number, feedback: string, competencyLevel: 'Beginner' | 'Intermediate' | 'Advanced' } }[])
-        .filter((qa) => qa.answer); // Only include question-answer pairs that are complete
+        }, [] as { question: string; answer: string, evaluation?: any }[])
+        .filter((qa) => qa.answer);
 
       const { question: nextQuestion, isFinalQuestion } = await generateInterviewQuestion({
         company,
@@ -187,11 +261,10 @@ export default function InterviewPrepPage() {
         history,
       });
 
-      setConversation((prev) => [...prev, { by: 'interviewer', content: nextQuestion }]);
+      setConversation((prev) => [...prev, { by: 'interviewer', content: nextQuestion, round: currentRound }]);
 
-      if (isFinalQuestion) {
+      if (isFinalQuestion && interviewMode === 'PRACTICE') {
         toast({ title: 'Final Question', description: 'This is the last question for this round.' });
-        // In a real app, you might end the interview here automatically
       }
     } catch (error) {
       toast({
@@ -205,9 +278,8 @@ export default function InterviewPrepPage() {
 
   const toggleRecording = () => {
     if (isRecording) {
-      // Mock transcript for demonstration purposes
       setCurrentAnswer(
-        "This is a mock transcript of a user's voice answer, demonstrating confidence and clear communication skills."
+        "This is a mock transcript of a user's voice answer."
       );
     }
     setIsRecording(!isRecording);
@@ -215,46 +287,63 @@ export default function InterviewPrepPage() {
 
   const handleGenerateReport = async () => {
     setIsLoading(true);
+    setStep('REPORT');
     try {
-      const evaluations = conversation.filter((t) => t.evaluation).map((t) => t.evaluation!);
+      const evaluations = conversation.map(t => t.evaluation).filter(Boolean) as EvaluateVoiceAnswerOutput[];
       const avgScore = evaluations.reduce((sum, e) => sum + e.score, 0) / (evaluations.length || 1);
-      const feedback = evaluations.map((e) => e.feedback).join('\n\n');
+      const feedback = evaluations.map((e, i) => `--- Q${i+1} ---\n${e.feedback}`).join('\n\n');
 
       const reportData = {
         overallScore: avgScore * 10,
         feedback: feedback || 'No full answers were evaluated.',
         areasForImprovement: 'Review answers and practice conciseness.',
-        matchedSkills: 'Problem Solving, Communication', // Placeholder
-        missingSkills: 'System Design', // Placeholder
+        matchedSkills: 'Problem Solving, Communication', 
+        missingSkills: 'System Design',
       };
 
       const { report } = await generatePerformanceReport(reportData);
       setFinalReport(report);
-      setStep('REPORT');
     } catch (e) {
       toast({ title: 'Failed to generate report.', variant: 'destructive' });
     }
     setIsLoading(false);
   };
-
-  const resetFlow = () => {
-    setStep('CONFIG');
-    setCompany('');
-    setRole('');
-    setRounds([]);
-    setCurrentRound(null);
-    setConversation([]);
-    setFinalReport(null);
-  };
-
+  
   const renderContent = () => {
     switch (step) {
+      case 'MODE_SELECTION':
+        return (
+          <div className="w-full max-w-2xl mx-auto grid md:grid-cols-2 gap-6">
+            <Card className="hover:border-primary transition-colors">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><ClipboardList/> Full-Length Interview</CardTitle>
+                <CardDescription>Simulate a complete, multi-round interview process from start to finish, including breaks between rounds.</CardDescription>
+              </CardHeader>
+              <CardFooter>
+                <Button className="w-full" onClick={() => handleModeSelect('FULL_INTERVIEW')}>Start Full Interview</Button>
+              </CardFooter>
+            </Card>
+            <Card className="hover:border-primary transition-colors">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><BookPlay /> Practice Mode</CardTitle>
+                <CardDescription>Focus on a specific interview round. Practice as many times as you need to build confidence and skill.</CardDescription>
+              </CardHeader>
+              <CardFooter>
+                <Button className="w-full" onClick={() => handleModeSelect('PRACTICE')}>Start Practice Session</Button>
+              </CardFooter>
+            </Card>
+          </div>
+        );
+
       case 'CONFIG':
         return (
           <Card className="w-full max-w-lg mx-auto">
-            <CardHeader>
+             <CardHeader>
+              <Button variant="ghost" size="sm" onClick={handleBackToModeSelection} className="mb-2 w-fit p-0 h-auto">
+                <ArrowLeft className="mr-2" /> Back
+              </Button>
               <CardTitle>Interview Preparation</CardTitle>
-              <CardDescription>Enter the job details to get interview questions tailored to the role.</CardDescription>
+              <CardDescription>Enter the job details to get an interview plan tailored to the role.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid sm:grid-cols-2 gap-4">
@@ -278,55 +367,68 @@ export default function InterviewPrepPage() {
                     rows={8}
                   />
               </div>
-              <Button onClick={handlePredictRounds} disabled={isLoading} className="w-full">
-                {isLoading ? <Loader2 className="animate-spin mr-2" /> : <BrainCircuit className="mr-2" />} Predict
-                Interview Rounds
+              <Button onClick={handleGetInterviewPlan} disabled={isLoading} className="w-full">
+                {isLoading ? <Loader2 className="animate-spin mr-2" /> : <BrainCircuit className="mr-2" />} Get Interview Plan
               </Button>
             </CardContent>
           </Card>
         );
-      case 'ROUNDS':
+
+      case 'PLAN':
         return (
           <Card className="w-full max-w-2xl mx-auto">
             <CardHeader>
               <Button variant="ghost" size="sm" onClick={() => setStep('CONFIG')} className="mb-2 w-fit p-0 h-auto">
                 <ArrowLeft className="mr-2" /> Back to Config
               </Button>
-              <CardTitle>Predicted Interview Rounds</CardTitle>
+              <CardTitle>
+                {interviewMode === 'FULL_INTERVIEW' ? 'Your Interview Plan' : 'Practice a Round'}
+              </CardTitle>
               <CardDescription>
-                We've predicted the following rounds for a {role} at {company}. Choose a round to practice.
+                {interviewMode === 'FULL_INTERVIEW'
+                  ? `This is your predicted interview plan for a ${role} at ${company}.`
+                  : `Choose a round to practice for a ${role} at ${company}.`}
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Tabs defaultValue={rounds[0]} className="w-full">
+               <Tabs defaultValue={plannedRounds[0]} className="w-full">
                 <TabsList className="flex flex-wrap h-auto justify-center">
-                  {rounds.map((r) => (
+                  {plannedRounds.map((r) => (
                     <TabsTrigger key={r} value={r} className="m-1">
                       {r}
                     </TabsTrigger>
                   ))}
                 </TabsList>
-                {rounds.map((r) => (
+                {plannedRounds.map((r) => (
                   <TabsContent key={r} value={r} className="text-center space-y-4 pt-4">
-                    <p className="text-muted-foreground">
+                     <p className="text-muted-foreground">
                       Start a 30-min timed simulation for the <span className="font-bold text-foreground">{r}</span> round.
                     </p>
-                    <Button onClick={() => handleStartSimulation(r)} disabled={isLoading}>
-                      {isLoading ? <Loader2 className="animate-spin mr-2" /> : null} Practice {r} Round
+                    <Button onClick={() => handleStartPracticeRound(r)}>
+                      Practice {r} Round
                     </Button>
                   </TabsContent>
                 ))}
               </Tabs>
             </CardContent>
+             {interviewMode === 'FULL_INTERVIEW' && (
+              <CardFooter className='flex-col gap-4 pt-4'>
+                <Separator />
+                <Button onClick={handleStartFullInterview} size="lg" className="w-full">
+                  Start Full-Length Interview
+                </Button>
+              </CardFooter>
+            )}
           </Card>
         );
+      
       case 'SIMULATION':
         return (
           <div className="w-full max-w-4xl mx-auto grid md:grid-cols-3 gap-6 items-start">
             <div className="md:col-span-2 space-y-4">
               <Card>
                 <CardHeader>
-                  <CardTitle>{currentRound} Round Practice</CardTitle>
+                  <CardTitle>{plannedRounds[currentRoundIndex]} Round Practice</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <ScrollArea className="h-[450px] w-full pr-4" ref={chatContainerRef}>
@@ -346,7 +448,11 @@ export default function InterviewPrepPage() {
                                 : 'bg-primary text-primary-foreground'
                             }`}
                           >
-                            <p className="whitespace-pre-wrap">{turn.content}</p>
+                           {turn.content.startsWith('Starting') ? (
+                              <p className="font-bold text-center">{turn.content}</p>
+                           ) : (
+                              <p className="whitespace-pre-wrap">{turn.content}</p>
+                           )}
                             {turn.evaluation && (
                               <Card className="mt-3 bg-background/80 text-foreground border-border/50">
                                 <CardHeader className="p-2">
@@ -412,28 +518,74 @@ export default function InterviewPrepPage() {
               </Card>
             </div>
             <div className="space-y-4 sticky top-20">
-              <Timer onTimeUp={handleTimeUp} />
-              <Button onClick={() => setStep('ROUNDS')} variant="outline" className="w-full">
-                <ArrowLeft className="mr-2" /> End & Change Round
-              </Button>
-              <Button onClick={handleGenerateReport} className="w-full" disabled={isLoading}>
-                {isLoading ? <Loader2 className="animate-spin mr-2" /> : null} Finish & Get Report
-              </Button>
+              <Timer duration={30 * 60} onTimeUp={handleTimeUp} isPaused={false} />
+              {interviewMode === 'PRACTICE' ? (
+                <>
+                  <Button onClick={() => setStep('PLAN')} variant="outline" className="w-full">
+                    <ArrowLeft className="mr-2" /> End & Change Round
+                  </Button>
+                  <Button onClick={handleGenerateReport} className="w-full" disabled={isLoading}>
+                    {isLoading ? <Loader2 className="animate-spin mr-2" /> : null} Finish & Get Report
+                  </Button>
+                </>
+              ) : (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Interview Progress</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {plannedRounds.map((round, index) => (
+                      <div key={round} className={`flex items-center gap-2 ${index > currentRoundIndex ? "text-muted-foreground" : ""} ${index === currentRoundIndex ? "font-bold text-primary" : ""}`}>
+                         {index < currentRoundIndex ? <CheckCircle className="size-4 text-green-500"/> : <FileClock className="size-4" />}
+                         <span>{round}</span>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
             </div>
           </div>
         );
+        
+      case 'BREAK':
+        const nextRoundName = plannedRounds[currentRoundIndex + 1];
+        return (
+          <Card className="w-full max-w-md mx-auto text-center">
+            <CardHeader>
+              <CardTitle>Round Complete!</CardTitle>
+              <CardDescription>
+                You've finished the {plannedRounds[currentRoundIndex]} round.
+                Up next is the <span className="font-bold">{nextRoundName}</span> round.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="p-4 border rounded-lg">
+                <p className="text-muted-foreground mb-2">Take a break</p>
+                <Timer duration={15 * 60} onTimeUp={handleNextRound} isPaused={false} />
+              </div>
+              <Button onClick={handleNextRound}>
+                Skip Break & Start Next Round
+              </Button>
+            </CardContent>
+          </Card>
+        );
+
       case 'REPORT':
         return (
           <Card className="w-full max-w-2xl mx-auto">
             <CardHeader>
-              <Button variant="ghost" size="sm" onClick={resetFlow} className="mb-2 w-fit p-0 h-auto">
+              <Button variant="ghost" size="sm" onClick={handleBackToModeSelection} className="mb-2 w-fit p-0 h-auto">
                 <ArrowLeft className="mr-2" /> Start New Preparation
               </Button>
-              <CardTitle>Performance Report for {currentRound} Round</CardTitle>
+              <CardTitle>Performance Report</CardTitle>
               <CardDescription>Here's a summary of your interview performance.</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="prose prose-sm dark:prose-invert max-w-none whitespace-pre-wrap">{finalReport}</div>
+               {isLoading ? (
+                  <div className="flex justify-center items-center p-8"> <Loader2 className="size-12 animate-spin text-primary" /></div>
+               ) : (
+                  <div className="prose prose-sm dark:prose-invert max-w-none whitespace-pre-wrap">{finalReport}</div>
+               )}
             </CardContent>
           </Card>
         );
@@ -450,3 +602,24 @@ export default function InterviewPrepPage() {
     </div>
   );
 }
+
+// Add CheckCircle icon for the progress tracker
+const CheckCircle = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="24"
+    height="24"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    {...props}
+  >
+    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+    <polyline points="22 4 12 14.01 9 11.01" />
+  </svg>
+);
+
+    

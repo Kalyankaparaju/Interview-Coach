@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { predictInterviewRounds } from '@/ai/flows/predict-interview-rounds';
 import { evaluateVoiceAnswer, type EvaluateVoiceAnswerOutput } from '@/ai/flows/evaluate-voice-answer';
 import { generatePerformanceReport } from '@/ai/flows/generate-performance-report';
-import { generateInterviewQuestion } from '@/ai/flows/generate-interview-question';
+import { generateInterviewQuestion, type GenerateInterviewQuestionInput } from '@/ai/flows/generate-interview-question';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -166,7 +166,7 @@ export default function InterviewPrepPage() {
         stream.getTracks().forEach(track => track.stop());
       }
     }
-  }, [interviewMode, step]);
+  }, [interviewMode, step, toast]);
 
 
   const resetConfig = () => {
@@ -257,7 +257,7 @@ export default function InterviewPrepPage() {
     } else { // Practice mode
       handleGenerateReport();
     }
-  }, [step, interviewMode, currentRoundIndex, plannedRounds]);
+  }, [step, interviewMode, currentRoundIndex, plannedRounds, toast, handleGenerateReport]);
 
   const handleAnswerSubmit = async () => {
     const currentRound = plannedRounds[currentRoundIndex];
@@ -279,25 +279,31 @@ export default function InterviewPrepPage() {
       );
       setConversation(conversationWithEval);
 
-      const history = conversationWithEval
-        .filter(turn => turn.round === currentRound)
-        .reduce((acc, turn) => {
-          if (turn.by === 'interviewer' && turn.content.startsWith('Starting') === false) {
-            acc.push({ question: turn.content, answer: '' });
-          } else if (turn.by === 'candidate' && acc.length > 0) {
-            const lastEntry = acc[acc.length - 1];
-            lastEntry.answer = turn.content;
-            if (turn.evaluation) {
-              lastEntry.evaluation = {
-                score: turn.evaluation.score,
-                feedback: turn.evaluation.feedback,
-                competencyLevel: turn.evaluation.competencyLevel,
-              };
-            }
+      const history: GenerateInterviewQuestionInput['history'] = [];
+      const turnsForCurrentRound = conversationWithEval.filter(
+        (turn) => turn.round === currentRound
+      );
+      
+      for (let i = 0; i < turnsForCurrentRound.length; i++) {
+        const turn = turnsForCurrentRound[i];
+        if (turn.by === 'interviewer' && !turn.content.startsWith('Starting')) {
+          const nextTurn = turnsForCurrentRound[i + 1];
+          if (nextTurn && nextTurn.by === 'candidate') {
+            history.push({
+              question: turn.content,
+              answer: nextTurn.content,
+              evaluation: nextTurn.evaluation
+                ? {
+                    score: nextTurn.evaluation.score,
+                    feedback: nextTurn.evaluation.feedback,
+                    competencyLevel: nextTurn.evaluation.competencyLevel,
+                  }
+                : undefined,
+            });
+            i++; // Skip the candidate turn since we've processed it
           }
-          return acc;
-        }, [] as { question: string; answer: string, evaluation?: any }[])
-        .filter((qa) => qa.answer);
+        }
+      }
 
       const { question: nextQuestion, isFinalQuestion } = await generateInterviewQuestion({
         company,
@@ -314,6 +320,7 @@ export default function InterviewPrepPage() {
         toast({ title: 'Final Question', description: 'This is the last question for this round.' });
       }
     } catch (error) {
+      console.error("Error on answer submit: ", error);
       toast({
         title: 'An error occurred.',
         description: 'Failed to get next question. Please try again.',

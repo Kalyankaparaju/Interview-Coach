@@ -49,7 +49,8 @@ Candidate: {{this.answer}}
 {{/each}}
 
 Based on the candidate's last answer, ask a relevant follow-up question.
-If this is a coding round and there are more than 4 items in the history, you MUST ask a NEW LeetCode-style coding question instead of a follow-up. For other non-coding rounds, you can choose to make this the final question after 4 items.
+However, if there are more than 4 items in the history, it's time to move to a new topic. You MUST ask a NEW primary question for the "{{round}}" round instead of a follow-up. For a coding round, this must be a new LeetCode-style problem.
+For other non-coding rounds, you can also choose to make this the final question of the round if it feels like a natural conclusion after several topics have been discussed.
 
 {{else}}
 Ask the first question for the "{{round}}" round. For a coding round, provide a challenging, LeetCode-style problem. For other rounds, ask an insightful question relevant to the role and company.

@@ -226,7 +226,7 @@ export default function InterviewPrepPage() {
     setStep('SIMULATION');
     setIsThinking(true);
     try {
-      const { question, mainQuestion: newMainQuestion } = await generateInterviewQuestion({ company, role, round, jobDescription, language, mainQuestionsAsked: 0 });
+      const { question, mainQuestion: newMainQuestion } = await generateInterviewQuestion({ company, role, round, jobDescription, language, mainQuestionsAsked: 0, followUpsAsked: 0 });
       setConversation((prev) => [...prev, { by: 'interviewer', content: question, round }]);
       if (newMainQuestion) {
         setCodingRoundState({ mainQuestion: newMainQuestion, followUpsAsked: 0, mainQuestionsAsked: 1 });
@@ -287,7 +287,7 @@ export default function InterviewPrepPage() {
     } else { // Practice mode
       handleGenerateReport();
     }
-  }, [step, interviewMode, currentRoundIndex, plannedRounds.length, handleGenerateReport, toast]);
+  }, [step, interviewMode, currentRoundIndex, plannedRounds, toast, handleGenerateReport]);
 
   const handleNextRound = () => {
     const nextRoundIndex = currentRoundIndex + 1;
@@ -323,18 +323,22 @@ export default function InterviewPrepPage() {
       const history: GenerateInterviewQuestionInput['history'] = [];
       for (let i = 0; i < conversationWithEval.length; i++) {
         const turn = conversationWithEval[i];
-        if (turn.by === 'interviewer' && !turn.content.startsWith('Starting')) {
-          const nextTurn = conversationWithEval[i + 1];
-          if (nextTurn && nextTurn.by === 'candidate') {
-            history.push({
-              question: turn.content,
-              answer: nextTurn.content,
-              evaluation: nextTurn.evaluation
-                ? { score: nextTurn.evaluation.score, feedback: nextTurn.evaluation.feedback, competencyLevel: nextTurn.evaluation.competencyLevel }
-                : undefined,
-            });
-            i++; 
-          }
+        if (turn.by === 'interviewer' && turn.content && !turn.content.startsWith('Starting')) {
+            const nextTurn = conversationWithEval[i + 1];
+            if (nextTurn?.by === 'candidate') {
+                history.push({
+                    question: turn.content,
+                    answer: nextTurn.content,
+                    evaluation: nextTurn.evaluation
+                        ? {
+                            score: nextTurn.evaluation.score,
+                            feedback: nextTurn.evaluation.feedback,
+                            competencyLevel: nextTurn.evaluation.competencyLevel,
+                          }
+                        : undefined,
+                });
+                i++; // Skip the candidate's turn in the next iteration
+            }
         }
       }
 
@@ -630,7 +634,7 @@ export default function InterviewPrepPage() {
                   <CardHeader className="flex-row items-center justify-between">
                     <CardTitle>Proctor View</CardTitle>
                     {hasCameraPermission === false && <VideoOff className="size-5 text-destructive" />}
-                  </Header>
+                  </CardHeader>
                   <CardContent>
                      <div className="aspect-video w-full bg-muted rounded-md overflow-hidden flex items-center justify-center">
                         <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted />
@@ -745,3 +749,5 @@ const CheckCircle = (props: React.SVGProps<SVGSVGElement>) => (
     <polyline points="22 4 12 14.01 9 11.01" />
   </svg>
 );
+
+    

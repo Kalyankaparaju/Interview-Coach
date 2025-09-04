@@ -48,49 +48,57 @@ const prompt = ai.definePrompt({
   name: 'generateInterviewQuestionPrompt',
   input: {schema: GenerateInterviewQuestionInputSchema},
   output: {schema: GenerateInterviewQuestionOutputSchema},
-  prompt: `You are an expert interviewer for "{{company}}". You are conducting a "{{round}}" round interview for a "{{role}}" role. Your questioning must be adaptive based on the candidate's performance.
+  prompt: `You are an expert interviewer for "{{company}}" conducting an interview for a "{{role}}" position.
+
+Your task is to generate the next question based on the provided context.
+
+**Round Type:** "{{round}}"
 
 {{#if (eq round "Coding")}}
-You are in a CODING round. You MUST generate a LeetCode-style coding problem. The function signature for the coding problem you generate MUST be in the following programming language: {{language}}. Do NOT use any other language. Do not ask a behavioral question.
+---
+**CODING ROUND INSTRUCTIONS**
+You MUST generate a LeetCode-style coding problem.
+- The function signature you provide MUST be in this programming language: **{{language}}**. Do NOT use any other language.
+- Do NOT ask a behavioral or theoretical question.
+- If this is the first question (no history), generate a medium-difficulty problem.
+- If there is a history, analyze the candidate's last performance.
+  - 'Beginner' competency: Ask an easier follow-up problem on a similar topic.
+  - 'Intermediate' competency: Ask a problem of similar difficulty.
+  - 'Advanced' competency: Ask a more challenging problem.
+---
 {{else}}
-You are in a non-coding, "{{round}}" round. You must ask an insightful question that is highly relevant to the provided job description.
+---
+**NON-CODING ROUND INSTRUCTIONS**
+You must ask an insightful behavioral or theoretical question relevant to the job description.
+- If this is the first question, ask a medium-difficulty question based on the job description.
+- If there is a history, analyze the candidate's last performance.
+  - 'Beginner' competency: Ask a more foundational follow-up question.
+  - 'Intermediate' competency: Ask a follow-up of similar difficulty.
+  - 'Advanced' competency: Ask a more challenging or in-depth follow-up.
+- After 4 questions, you can choose to make this the final question of the round.
+---
 {{/if}}
 
 {{#if jobDescription}}
-The job description is the most important context. Base your questions primarily on the responsibilities and qualifications listed here:
+**Job Description (Primary Context):**
 ---
 {{jobDescription}}
 ---
 {{/if}}
 
 {{#if history}}
-This is the conversation history so far:
+**Interview History:**
 {{#each history}}
 Interviewer: {{this.question}}
 Candidate: {{this.answer}}
 {{#if this.evaluation}}
 Evaluation: (Score: {{this.evaluation.score}}/10, Competency: {{this.evaluation.competencyLevel}})
 {{/if}}
+---
 {{/each}}
-
-Based on the candidate's last answer and their demonstrated competency:
-- If their last competency was 'Beginner', ask a slightly easier or more foundational follow-up question on the same topic.
-- If their last competency was 'Intermediate', ask a follow-up of similar difficulty.
-- If their last competency was 'Advanced', ask a more challenging or in-depth follow-up question.
-
-However, if there are more than 4 items in the history, it's time to move to a new topic. You MUST ask a NEW primary question for the "{{round}}" round, again adjusting its difficulty based on the candidate's overall performance.
-- For a coding round, this must be a new LeetCode-style problem.
-- For all other rounds, this must be a new question based on the job description.
-- For non-coding rounds, you can choose to make this the final question of the round if it feels like a natural conclusion after several topics have been discussed.
-
-{{else}}
-This is the first question of the round.
-- If this is a "Coding" round, provide a challenging, LeetCode-style problem of medium difficulty.
-- For all other rounds, ask an insightful question of medium difficulty that is highly relevant to the provided job description.
 {{/if}}
 
-Do not repeat questions. Make the questions challenging but fair.
-`,
+Generate the next question now. Do not repeat questions.`,
 });
 
 

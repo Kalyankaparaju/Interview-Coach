@@ -101,9 +101,7 @@ const generateInterviewQuestionFlow = ai.defineFlow(
     const isCoding = input.round?.toLowerCase().includes('coding');
 
     const fallbackQuestion = isCoding ? {
-        question: `Apologies, I seem to have hit a technical snag. Let's try this instead:
-
-Write a function in ${input.language || 'the language of your choice'} that takes a string as input and returns true if the string is a palindrome, and false otherwise. A palindrome is a word that reads the same forwards and backwards.`,
+        question: `Apologies, I seem to have hit a technical snag. Let's try this instead:\n\nWrite a function in ${input.language || 'the language of your choice'} that takes a string as input and returns true if the string is a palindrome, and false otherwise. A palindrome is a word that reads the same forwards and backwards.`,
         isFinalQuestion: false,
     } : {
         question: "Apologies, I seem to have hit a technical snag. Let's try a different question: Can you describe a project you're particularly proud of and your role in it?",
@@ -111,9 +109,6 @@ Write a function in ${input.language || 'the language of your choice'} that take
     };
 
     try {
-      // The (eq round "Coding") helper was not working as expected.
-      // By creating a simple boolean and passing it into the context, we can
-      // create a more reliable conditional in the prompt.
       const {output} = await prompt(input);
       
       if (!output?.question) {

@@ -48,57 +48,58 @@ const prompt = ai.definePrompt({
   name: 'generateInterviewQuestionPrompt',
   input: {schema: GenerateInterviewQuestionInputSchema},
   output: {schema: GenerateInterviewQuestionOutputSchema},
-  prompt: `You are an expert interviewer for "{{company}}" conducting an interview for a "{{role}}" position.
+  prompt: `You are an expert interviewer for "{{company}}" conducting a "{{role}}" interview.
 
-Your task is to generate the next question based on the provided context.
+Your task is to act as the interviewer and generate the next question.
 
-**Round Type:** "{{round}}"
-
+**Current Interview Round:** "{{round}}"
 {{#if (eq round "Coding")}}
 ---
 **CODING ROUND INSTRUCTIONS**
-You MUST generate a LeetCode-style coding problem.
+- **You must generate a LeetCode-style coding problem.**
 - The function signature you provide MUST be in this programming language: **{{language}}**. Do NOT use any other language.
-- Do NOT ask a behavioral or theoretical question.
+- Do NOT ask a behavioral or theoretical question. This is a coding round.
 - If this is the first question (no history), generate a medium-difficulty problem.
 - If there is a history, analyze the candidate's last performance.
-  - 'Beginner' competency: Ask an easier follow-up problem on a similar topic.
-  - 'Intermediate' competency: Ask a problem of similar difficulty.
-  - 'Advanced' competency: Ask a more challenging problem.
+  - If the last evaluation was 'Beginner', ask an easier follow-up problem on a similar topic.
+  - If the last evaluation was 'Intermediate', ask a problem of similar difficulty.
+  - If the last evaluation was 'Advanced', ask a more challenging problem on a related or new topic.
 ---
 {{else}}
 ---
-**NON-CODING ROUND INSTRUCTIONS**
-You must ask an insightful behavioral or theoretical question relevant to the job description.
-- If this is the first question, ask a medium-difficulty question based on the job description.
-- If there is a history, analyze the candidate's last performance.
-  - 'Beginner' competency: Ask a more foundational follow-up question.
-  - 'Intermediate' competency: Ask a follow-up of similar difficulty.
-  - 'Advanced' competency: Ask a more challenging or in-depth follow-up.
-- After 4 questions, you can choose to make this the final question of the round.
+**THEORETICAL/BEHAVIORAL ROUND INSTRUCTIONS**
+- You must ask an insightful behavioral or theoretical question relevant to the role and job description.
+- Do NOT ask a coding problem.
+- If this is the first question, ask a standard opening question based on the job description.
+- If there is a history, analyze the candidate's last performance to ask a relevant follow-up.
+  - If the last evaluation was 'Beginner', ask a more foundational follow-up question.
+  - If the last evaluation was 'Intermediate', ask a follow-up of similar difficulty or a new topic.
+  - If the last evaluation was 'Advanced', ask a more challenging or in-depth follow-up question.
+- After 4 questions, you may set isFinalQuestion to true.
 ---
 {{/if}}
 
 {{#if jobDescription}}
-**Job Description (Primary Context):**
+**Job Description (for context):**
 ---
 {{jobDescription}}
 ---
 {{/if}}
 
 {{#if history}}
-**Interview History:**
+**Interview History (most recent at the bottom):**
+---
 {{#each history}}
-Interviewer: {{this.question}}
-Candidate: {{this.answer}}
+Question: {{this.question}}
+Answer: {{this.answer}}
 {{#if this.evaluation}}
-Evaluation: (Score: {{this.evaluation.score}}/10, Competency: {{this.evaluation.competencyLevel}})
+(Evaluation: Score {{this.evaluation.score}}/10, Competency: {{this.evaluation.competencyLevel}})
 {{/if}}
 ---
 {{/each}}
 {{/if}}
 
-Generate the next question now. Do not repeat questions.`,
+Based on all the instructions and context above, generate the next single interview question now.`,
 });
 
 
@@ -109,28 +110,29 @@ const generateInterviewQuestionFlow = ai.defineFlow(
     outputSchema: GenerateInterviewQuestionOutputSchema,
   },
   async input => {    
+    // A fallback in case of a catastrophic failure in the model itself.
+    const fallbackQuestion = {
+        question: "Apologies, I seem to have hit a technical snag. Let's try a different question: Can you describe a project you're particularly proud of and your role in it?",
+        isFinalQuestion: false,
+    };
+
     try {
       const {output} = await prompt(input);
       
-      // If the model fails for any reason, return a graceful default question.
+      // If the model returns an empty or invalid response, use the fallback.
       if (!output?.question) {
-        return {
-            question: "I seem to have lost my train of thought. Let's switch gears. Can you describe a project you're particularly proud of?",
-            isFinalQuestion: false,
-        };
+        console.error("LLM returned empty output. Using fallback.", {input});
+        return fallbackQuestion;
       }
       
-      // Ensure the output always conforms to the schema, preventing crashes.
+      // Ensure the output always conforms to the schema to prevent downstream crashes.
       return {
         question: output.question,
         isFinalQuestion: output.isFinalQuestion ?? false,
       };
     } catch (error) {
-      console.error("Error in generateInterviewQuestionFlow:", error);
-       return {
-            question: "Let's try something different. Can you tell me about a time you had to learn a new technology quickly?",
-            isFinalQuestion: false,
-        };
+      console.error("Critical error in generateInterviewQuestionFlow:", error, {input});
+       return fallbackQuestion;
     }
   }
 );

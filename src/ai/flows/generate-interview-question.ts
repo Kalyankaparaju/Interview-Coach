@@ -48,41 +48,29 @@ const prompt = ai.definePrompt({
   name: 'generateInterviewQuestionPrompt',
   input: {schema: GenerateInterviewQuestionInputSchema},
   output: {schema: GenerateInterviewQuestionOutputSchema},
-  prompt: `You are an expert interviewer for "{{company}}" conducting a "{{role}}" interview.
+  prompt: `You are an expert interviewer for "{{company}}" conducting a "{{role}}" interview. Your task is to generate the next single question.
 
-Your task is to act as the interviewer and generate the next question.
+**Interview Context**
+- **Round Type:** {{round}}
+- **Job Description:** {{#if jobDescription}}{{jobDescription}}{{else}}Not provided.{{/if}}
 
-**Current Interview Round:** "{{round}}"
 {{#if (eq round "Coding")}}
 ---
 **CODING ROUND INSTRUCTIONS**
-- **You must generate a LeetCode-style coding problem.**
-- The function signature you provide MUST be in this programming language: **{{language}}**. Do NOT use any other language.
-- Do NOT ask a behavioral or theoretical question. This is a coding round.
-- If this is the first question (no history), generate a medium-difficulty problem.
-- If there is a history, analyze the candidate's last performance.
-  - If the last evaluation was 'Beginner', ask an easier follow-up problem on a similar topic.
-  - If the last evaluation was 'Intermediate', ask a problem of similar difficulty.
-  - If the last evaluation was 'Advanced', ask a more challenging problem on a related or new topic.
+1.  **You MUST generate a LeetCode-style coding problem.** The function signature MUST be in this programming language: **{{language}}**.
+2.  Do NOT ask a behavioral or theoretical question. This is a CODING round.
+3.  Analyze the candidate's last performance if history is available.
+    - If the last evaluation was 'Beginner', ask an easier follow-up problem.
+    - If the last evaluation was 'Intermediate' or not present, ask a problem of medium difficulty.
+    - If the last evaluation was 'Advanced', ask a more challenging problem.
 ---
 {{else}}
 ---
 **THEORETICAL/BEHAVIORAL ROUND INSTRUCTIONS**
-- You must ask an insightful behavioral or theoretical question relevant to the role and job description.
-- Do NOT ask a coding problem.
-- If this is the first question, ask a standard opening question based on the job description.
-- If there is a history, analyze the candidate's last performance to ask a relevant follow-up.
-  - If the last evaluation was 'Beginner', ask a more foundational follow-up question.
-  - If the last evaluation was 'Intermediate', ask a follow-up of similar difficulty or a new topic.
-  - If the last evaluation was 'Advanced', ask a more challenging or in-depth follow-up question.
-- After 4 questions, you may set isFinalQuestion to true.
----
-{{/if}}
-
-{{#if jobDescription}}
-**Job Description (for context):**
----
-{{jobDescription}}
+1.  You must ask an insightful behavioral or theoretical question relevant to the role.
+2.  Do NOT ask a coding problem.
+3.  Analyze the candidate's last performance if history is available to ask a relevant follow-up question.
+4.  After 4 questions, you may set isFinalQuestion to true.
 ---
 {{/if}}
 
@@ -99,7 +87,7 @@ Answer: {{this.answer}}
 {{/each}}
 {{/if}}
 
-Based on all the instructions and context above, generate the next single interview question now.`,
+Based on all the instructions and the context provided, generate the next single interview question now.`,
 });
 
 
@@ -109,9 +97,15 @@ const generateInterviewQuestionFlow = ai.defineFlow(
     inputSchema: GenerateInterviewQuestionInputSchema,
     outputSchema: GenerateInterviewQuestionOutputSchema,
   },
-  async input => {    
-    // A fallback in case of a catastrophic failure in the model itself.
-    const fallbackQuestion = {
+  async input => {
+    const isCoding = input.round?.toLowerCase().includes('coding');
+
+    const fallbackQuestion = isCoding ? {
+        question: `Apologies, I seem to have hit a technical snag. Let's try this instead:
+
+Write a function in ${input.language || 'the language of your choice'} that takes a string as input and returns true if the string is a palindrome, and false otherwise. A palindrome is a word that reads the same forwards and backwards.`,
+        isFinalQuestion: false,
+    } : {
         question: "Apologies, I seem to have hit a technical snag. Let's try a different question: Can you describe a project you're particularly proud of and your role in it?",
         isFinalQuestion: false,
     };
@@ -119,19 +113,17 @@ const generateInterviewQuestionFlow = ai.defineFlow(
     try {
       const {output} = await prompt(input);
       
-      // If the model returns an empty or invalid response, use the fallback.
       if (!output?.question) {
         console.error("LLM returned empty output. Using fallback.", {input});
         return fallbackQuestion;
       }
       
-      // Ensure the output always conforms to the schema to prevent downstream crashes.
       return {
         question: output.question,
         isFinalQuestion: output.isFinalQuestion ?? false,
       };
     } catch (error) {
-      console.error("Critical error in generateInterviewQuestionFlow:", error, {input});
+      console.error("Critical error in generateInterviewQuestionFlow, using fallback:", error, {input});
        return fallbackQuestion;
     }
   }

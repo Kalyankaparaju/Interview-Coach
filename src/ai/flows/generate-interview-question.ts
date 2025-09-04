@@ -6,7 +6,7 @@
  *
  * - generateInterviewQuestion - A function that generates the next interview question.
  * - GenerateInterviewQuestionInput - The input type for the generateInterviewQuestion function.
- * - GenerateInterviewQuestionOutput - The return type for the generateInterviewQuestion function.
+ * - GenerateInterviewQuestionOutput - The return type for the generateInterviewGistQuestion function.
  */
 
 import {ai} from '@/ai/genkit';
@@ -111,6 +111,9 @@ Write a function in ${input.language || 'the language of your choice'} that take
     };
 
     try {
+      // The (eq round "Coding") helper was not working as expected.
+      // By creating a simple boolean and passing it into the context, we can
+      // create a more reliable conditional in the prompt.
       const {output} = await prompt(input);
       
       if (!output?.question) {

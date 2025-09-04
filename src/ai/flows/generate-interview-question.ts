@@ -68,12 +68,14 @@ const generateInterviewQuestionFlow = ai.defineFlow(
             input.language || 'the language of your choice'
           } that takes a string as input and returns true if the string is a palindrome, and false otherwise. A palindrome is a word that reads the same forwards and backwards.`,
           isFinalQuestion: false,
+          isFollowUp: false,
           mainQuestion: 'Palindrome Check',
         }
       : {
           question:
             "Apologies, I seem to have hit a technical snag. Let's try a different question: Can you describe a project you're particularly proud of and your role in it?",
           isFinalQuestion: false,
+          isFollowUp: false,
         };
     
     let promptTemplate: string;
@@ -92,7 +94,7 @@ const generateInterviewQuestionFlow = ai.defineFlow(
 "{{mainQuestion}}"
 
 **Candidate's Last Answer (to the main problem or a follow-up):**
-"{{history.[-1].answer}}"
+"{{{history.[-1].answer}}}"
 (Evaluation: Score {{history.[-1].evaluation.score}}/10, Competency: {{history.[-1].evaluation.competencyLevel}})
 
 **Follow-up Questions Asked for this Problem:** {{followUpsAsked}} / 4
@@ -103,11 +105,13 @@ const generateInterviewQuestionFlow = ai.defineFlow(
 - **Generate ONE follow-up question** about the candidate's last answer for the main problem.
 - The follow-up MUST be related to their code. Examples: "Can you explain the time complexity?", "What if the input array contained duplicates?", "How could you solve this without using extra space?".
 - Do NOT generate a new, unrelated coding problem.
+- Your output must set "isFollowUp" to true.
 {{else}}
 - The candidate has completed all follow-ups for the current problem.
 - **Generate a NEW, second or third main coding problem.**
 - The new problem should be a LeetCode-style problem relevant to the job description and role.
 - Make the difficulty of the new problem appropriate based on their overall performance on the last main problem.
+- Your output must set "isFollowUp" to false.
 {{/if}}
 
 {{else}}
@@ -116,6 +120,7 @@ const generateInterviewQuestionFlow = ai.defineFlow(
 - **Generate the FIRST main LeetCode-style coding problem** for this interview.
 - The problem should be relevant to the "{{role}}" role and the provided job description.
 - Ensure the function signature is in **{{language}}**.
+- Your output must set "isFollowUp" to false.
 ---
 {{/if}}
 
@@ -142,7 +147,7 @@ Generate the next question now.
 ---
 {{#each history}}
 Question: {{this.question}}
-Answer: {{this.answer}}
+Answer: {{{this.answer}}}
 {{#if this.evaluation}}
 (Evaluation: Score {{this.evaluation.score}}/10, Competency: {{this.evaluation.competencyLevel}})
 {{/if}}
@@ -175,7 +180,7 @@ Based on all the instructions and the context provided, generate the next single
       // Logic to pass the mainQuestion back to the client
       let trackedMainQuestion = input.mainQuestion;
       if (isCodingRound) {
-        // If it's a new main question, update the tracked one.
+        // If it's a new main question (not a follow-up), update the tracked one.
         if (!output.isFollowUp) {
           trackedMainQuestion = output.question;
         }
@@ -193,5 +198,3 @@ Based on all the instructions and the context provided, generate the next single
     }
   }
 );
-
-    

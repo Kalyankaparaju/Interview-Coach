@@ -630,7 +630,7 @@ export default function InterviewPrepPage() {
                   <CardHeader className="flex-row items-center justify-between">
                     <CardTitle>Proctor View</CardTitle>
                     {hasCameraPermission === false && <VideoOff className="size-5 text-destructive" />}
-                  </CardHeader>
+                  </Header>
                   <CardContent>
                      <div className="aspect-video w-full bg-muted rounded-md overflow-hidden flex items-center justify-center">
                         <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted />
@@ -743,5 +743,3 @@ const CheckCircle = (props: React.SVGProps<SVGSVGElement>) => (
     <polyline points="22 4 12 14.01 9 11.01" />
   </svg>
 );
-
-    

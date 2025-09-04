@@ -44,53 +44,6 @@ export async function generateInterviewQuestion(input: GenerateInterviewQuestion
   return generateInterviewQuestionFlow(input);
 }
 
-const prompt = ai.definePrompt({
-  name: 'generateInterviewQuestionPrompt',
-  input: {schema: GenerateInterviewQuestionInputSchema},
-  output: {schema: GenerateInterviewQuestionOutputSchema},
-  prompt: `You are an expert interviewer for "{{company}}" conducting a "{{role}}" interview. Your task is to generate the next single question.
-
-**Interview Context**
-- **Round Type:** {{round}}
-- **Job Description:** {{#if jobDescription}}{{jobDescription}}{{else}}Not provided.{{/if}}
-
-{{#if (eq round "Coding")}}
----
-**CODING ROUND INSTRUCTIONS**
-1.  **You MUST generate a LeetCode-style coding problem.** The function signature MUST be in this programming language: **{{language}}**.
-2.  Do NOT ask a behavioral or theoretical question. This is a CODING round.
-3.  Analyze the candidate's last performance if history is available.
-    - If the last evaluation was 'Beginner', ask an easier follow-up problem.
-    - If the last evaluation was 'Intermediate' or not present, ask a problem of medium difficulty.
-    - If the last evaluation was 'Advanced', ask a more challenging problem.
----
-{{else}}
----
-**THEORETICAL/BEHAVIORAL ROUND INSTRUCTIONS**
-1.  You must ask an insightful behavioral or theoretical question relevant to the role.
-2.  Do NOT ask a coding problem.
-3.  Analyze the candidate's last performance if history is available to ask a relevant follow-up question.
-4.  After 4 questions, you may set isFinalQuestion to true.
----
-{{/if}}
-
-{{#if history}}
-**Interview History (most recent at the bottom):**
----
-{{#each history}}
-Question: {{this.question}}
-Answer: {{this.answer}}
-{{#if this.evaluation}}
-(Evaluation: Score {{this.evaluation.score}}/10, Competency: {{this.evaluation.competencyLevel}})
-{{/if}}
----
-{{/each}}
-{{/if}}
-
-Based on all the instructions and the context provided, generate the next single interview question now.`,
-});
-
-
 const generateInterviewQuestionFlow = ai.defineFlow(
   {
     name: 'generateInterviewQuestionFlow',
@@ -98,9 +51,9 @@ const generateInterviewQuestionFlow = ai.defineFlow(
     outputSchema: GenerateInterviewQuestionOutputSchema,
   },
   async input => {
-    const isCoding = input.round?.toLowerCase().includes('coding');
+    const isCodingRound = input.round.toLowerCase().includes('coding');
 
-    const fallbackQuestion = isCoding ? {
+    const fallbackQuestion = isCodingRound ? {
         question: `Apologies, I seem to have hit a technical snag. Let's try this instead:\n\nWrite a function in ${input.language || 'the language of your choice'} that takes a string as input and returns true if the string is a palindrome, and false otherwise. A palindrome is a word that reads the same forwards and backwards.`,
         isFinalQuestion: false,
     } : {
@@ -109,8 +62,6 @@ const generateInterviewQuestionFlow = ai.defineFlow(
     };
 
     try {
-      // The (eq round "Coding") helper wasn't working. We will select the prompt manually.
-      const isCodingRound = input.round.toLowerCase().includes('coding');
       const promptTemplate = `You are an expert interviewer for "{{company}}" conducting a "{{role}}" interview. Your task is to generate the next single interview question.
 
 **Interview Context**
@@ -136,7 +87,7 @@ ${
 1.  You must ask an insightful behavioral or theoretical question relevant to the role.
 2.  Do NOT ask a coding problem.
 3.  Analyze the candidate's last performance if history is available to ask a relevant follow-up question.
-4.  After 4 questions, you may set isFinalQuestion to true.
+4.  After the candidate has answered 4 questions in total for this round, you MUST set isFinalQuestion to true.
 ---
 `
 }

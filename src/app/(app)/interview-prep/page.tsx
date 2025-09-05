@@ -271,7 +271,7 @@ export default function InterviewPrepPage() {
     setStep('SIMULATION');
     setIsThinking(true);
     try {
-      const { question, isFinalQuestion } = await generateInterviewQuestion({ 
+      const { question, isFinalQuestion, mainQuestion: newMainQuestion } = await generateInterviewQuestion({ 
         company, 
         role, 
         round, 
@@ -284,7 +284,7 @@ export default function InterviewPrepPage() {
       
       // If it's a coding round, the first question is the main question.
       if (round.toLowerCase().includes('coding')) {
-        setCodingRoundState({ mainQuestion: question, followUpsAsked: 0, mainQuestionsAsked: 1 });
+        setCodingRoundState({ mainQuestion: newMainQuestion || question, followUpsAsked: 0, mainQuestionsAsked: 1 });
       }
 
     } catch (e) {
@@ -782,3 +782,5 @@ const CheckCircle = (props: React.SVGProps<SVGSVGElement>) => (
     <polyline points="22 4 12 14.01 9 11.01" />
   </svg>
 );
+
+    
